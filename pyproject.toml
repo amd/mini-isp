@@ -21,11 +21,11 @@ dependencies = [
     "colour",
     "colour_demosaicing",
     "matplotlib",
+    "mitsuba>=3.9.1",
     "numpy>=2.2.6",
     "opencv-python-headless>=4.13.0",
     "pyosys>=0.62",
     "pytest>=9.0.2",
-    "raysect>=0.9.1",
     "scipy",
     "sympy",
 ]

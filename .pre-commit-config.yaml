@@ -75,7 +75,6 @@ repos:
         - opencv-python-headless
         - pyosys
         - pytest
-        - raysect
         - scipy==1.14
         - sympy
 

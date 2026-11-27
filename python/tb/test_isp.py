@@ -6,6 +6,7 @@
 import itertools
 import logging
 import random
+import tomllib
 
 import cocotb
 import cv2 as cv2
@@ -23,9 +24,12 @@ from cocotbext.axi import (
     AxiStreamSink,
     AxiStreamSource,
 )
-from mini_isp.camera import Camera
+from mini_isp.camera import TUNING_FILE, Camera
 from mini_isp.config import ParamSet, get_param, get_rtl_path
 from mini_isp.rtl import Rtl
+
+# Illuminant of the rendered scene [K]
+COLOR_TEMPERATURE = 6504
 
 toplevel = "isp"
 sources = [
@@ -98,6 +102,20 @@ class TB(object):
         await RisingEdge(self.dut.clk)
 
 
+def load_tuning(color_temperature: float) -> tuple[float, float, list[float]]:
+    """Red gain, blue gain and row-major CCM, interpolated at the colour temperature."""
+    with open(TUNING_FILE, "rb") as handle:
+        data = tomllib.load(handle)
+    ct, r, b = np.reshape(data["awb"]["ct_curve"], (-1, 3)).T
+    ccm_ct = [entry["ct"] for entry in data["ccms"]]
+    ccms = np.array([entry["ccm"] for entry in data["ccms"]])
+    return (
+        1 / np.interp(color_temperature, ct, r),
+        1 / np.interp(color_temperature, ct, b),
+        [np.interp(color_temperature, ccm_ct, coefficient) for coefficient in ccms.T],
+    )
+
+
 @cocotb.test()
 @pytest.mark.sim
 async def test_isp(dut):
@@ -110,17 +128,31 @@ async def test_isp(dut):
 
     await tb.reset()
 
-    # set 6600K color gains {478, 152},
-    await tb.axi_master.write(0x00, 0x009801DE.to_bytes(4, byteorder="little"))
+    # gains (r, b, g0, g1) and CCM are consecutive 16 bit Q4.12 fields from address 0
+    rgain, bgain, ccm = load_tuning(COLOR_TEMPERATURE)
+    for i, value in enumerate([rgain, bgain, 1.0, 1.0, *ccm]):
+        await tb.axi_master.write(
+            2 * i, (round(value * 4096) & 0xFFFF).to_bytes(2, byteorder="little")
+        )
 
-    # set 6600K CCM {8775, -574, 63, -4647, 6556, -2026, 43, -1981, 6116},
-    await tb.axi_master.write(0x08, 0xFDC22247.to_bytes(4, byteorder="little"))
-    await tb.axi_master.write(0x0C, 0xEDD9003F.to_bytes(4, byteorder="little"))
-    await tb.axi_master.write(0x10, 0xF816199C.to_bytes(4, byteorder="little"))
-    await tb.axi_master.write(0x14, 0xF843002B.to_bytes(4, byteorder="little"))
-    await tb.axi_master.write(0x18, 0x010017E4.to_bytes(4, byteorder="little"))
+    # CFA orientation. CFA_BG=0, CFA_GB=1, CFA_GR=2, CFA_RG=3
+    match int(dut.CFA_ORIENTATION.value):
+        case 0:
+            code = cv2.COLOR_BayerBGGR2BGR
+        case 1:
+            code = cv2.COLOR_BayerGBRG2BGR
+        case 2:
+            code = cv2.COLOR_BayerGRBG2BGR
+        case _:
+            code = cv2.COLOR_BayerRGGB2BGR
 
-    cam = Camera(width=128, height=128, bitwidth=int(dut.PIXEL_BIT_WIDTH.value))
+    cam = Camera(
+        width=128,
+        height=128,
+        bitwidth=int(dut.PIXEL_BIT_WIDTH.value),
+        color_temperature=COLOR_TEMPERATURE,
+        code=code,
+    )
     cfa = cam.reference()
 
     for img in range(0, 1):
@@ -209,7 +241,8 @@ def test_isp_sim(paramset: ParamSet):
         sources,
         dict(
             [
-                get_param("CFA_ORIENTATION", ParamSet.SIMFAST),
+                # get_param("CFA_ORIENTATION", ParamSet.SIMFAST),
+                ("CFA_ORIENTATION", [3]),
                 get_param("MAX_RESOLUTION", paramset),
                 get_param("PIXEL_PER_CYCLE", paramset),
                 ("PIXEL_BIT_WIDTH", [12]),
