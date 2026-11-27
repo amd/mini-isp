@@ -90,7 +90,6 @@ ARG DEBIAN_FRONTEND=noninteractive
 ENV TZ=Europe/Berlin
 ENV TERM=xterm-256color
 
-# Install basic dependencies
 RUN apt-get update; apt-get --no-install-recommends -y install \
         build-essential \
         ca-certificates \
@@ -102,6 +101,7 @@ RUN apt-get update; apt-get --no-install-recommends -y install \
         libfl2 \
         libfl-dev \
         libgoogle-perftools-dev \
+        libllvm21 \
         locales \
         make \
         mold \
