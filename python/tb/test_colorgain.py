@@ -43,15 +43,17 @@ class TB(object):
             reset_active_level=False,
         )
 
-        self.rgain = int(2 * np.random.rand() * 128) / 128.0
-        self.bgain = int(2 * np.random.rand() * 128) / 128.0
-        self.g0gain = int(2 * np.random.rand() * 128) / 128.0
-        self.g1gain = int(2 * np.random.rand() * 128) / 128.0
+        scaling = 2 ** self.dut.GAIN_FRACTIONAL_WIDTH.value.to_unsigned()
 
-        dut.rgain.value = int(self.rgain * 128)
-        dut.bgain.value = int(self.bgain * 128)
-        dut.g0gain.value = int(self.g0gain * 128)
-        dut.g1gain.value = int(self.g1gain * 128)
+        self.rgain = int(5 * np.random.rand() * scaling) / scaling
+        self.bgain = int(5 * np.random.rand() * scaling) / scaling
+        self.g0gain = int(5 * np.random.rand() * scaling) / scaling
+        self.g1gain = int(5 * np.random.rand() * scaling) / scaling
+
+        dut.rgain.value = int(self.rgain * scaling)
+        dut.bgain.value = int(self.bgain * scaling)
+        dut.g0gain.value = int(self.g0gain * scaling)
+        dut.g1gain.value = int(self.g1gain * scaling)
 
         # set log level
         self.axis_source.log.setLevel(logging.WARNING)
@@ -93,15 +95,16 @@ async def test_colorgain_basic(dut):
     await tb.reset()
 
     # load image
-    cfa = np.random.rand(16, 16)
+    max_px = 2 ** int(dut.PIXEL_BIT_WIDTH.value) - 1
+    cfa = np.random.randint(
+        low=0,
+        high=max_px,
+        size=(256, 256),
+        dtype=np.uint32,
+    )
 
     h = cfa.shape[0]
     cfa.shape[1]
-
-    # scale to full range
-    old_max_px = np.max(cfa)
-    new_max_px = 2 ** int(dut.PIXEL_BIT_WIDTH.value) - 1
-    cfa = ((cfa / old_max_px) * new_max_px).astype(np.uint32)
 
     # loop over the image
     tuser = [1] * tb.axis_source.byte_lanes + [0]
@@ -141,7 +144,7 @@ async def test_colorgain_basic(dut):
         rgain=tb.rgain, bgain=tb.bgain, g0gain=tb.g0gain, g1gain=tb.g1gain, code=code
     )
     ref = cg.reference(cfa)
-    ref[ref > new_max_px] = new_max_px
+    ref[ref > max_px] = max_px
 
     cv2.imwrite("colorgain_orig.png", ((cfa * 256) / np.max(cfa)).astype(np.uint8))
     cv2.imwrite("colorgain_ref.png", ((ref * 256) / np.max(ref)).astype(np.uint8))

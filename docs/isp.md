@@ -236,7 +236,7 @@ All ISP registers are shadowed and only applied at the next start-of-frame signa
 | 0x18 | BLACKLEVEL and CCM_B_B | [31:16] BLACKLEVEL <br /> [15:0] CCM_B_B |
 
 ### Color gains (white balancing)
-The white balancing gains *RGAIN* (red gain), *BGAIN* (blue gain), *G0GAIN* (green at position 0 gain), and *G1GAIN* (green at position 1 gain) are in unsigned fixed-point UQ9.7 format. They default to 0x0080 (=128), representing a gain factor of 1.0 (neutral).
+The white balancing gains *RGAIN* (red gain), *BGAIN* (blue gain), *G0GAIN* (green at position 0 gain), and *G1GAIN* (green at position 1 gain) are in unsigned fixed-point UQ4.12 format. They default to 0x1000 (=4096), representing a gain factor of 1.0 (neutral).
 
 ### Color Correction Matrix (CCM)
 The coefficients of the Color Correction Matrix are organized as follows:

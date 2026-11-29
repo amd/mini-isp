@@ -113,7 +113,7 @@ module isp
 
     .black_level                  (reg_black_level),
 
-    // format: UQ9.7
+    // format: UQ4.12
     .rgain                        (reg_rgain),
     .bgain                        (reg_bgain),
     .g0gain                       (reg_g0gain),
@@ -163,17 +163,21 @@ module isp
     .m_axis_tuser                         (blc_tuser)
   );
 
-  localparam COLORGAIN_PIXEL_BIT_WIDTH    = BLC_PIXEL_BIT_WIDTH;
-  localparam COLORGAIN_DATA_WIDTH         = 8*$rtoi($floor((PIXEL_PER_CYCLE * COLORGAIN_PIXEL_BIT_WIDTH + 7)/8));
+  localparam COLORGAIN_PIXEL_BIT_WIDTH          = BLC_PIXEL_BIT_WIDTH;
+  localparam COLORGAIN_GAIN_WIDTH               = 16;
+  localparam COLORGAIN_GAIN_FRACTIONAL_WIDTH    = 12;
+  localparam COLORGAIN_DATA_WIDTH               = 8*$rtoi($floor((PIXEL_PER_CYCLE * COLORGAIN_PIXEL_BIT_WIDTH + 7)/8));
 
-  wire [COLORGAIN_DATA_WIDTH-1:0]         colorgain_tdata;
-  wire                                    colorgain_tvalid;
-  wire                                    colorgain_tready;
-  wire                                    colorgain_tlast;
-  wire [TUSER_WIDTH-1:0]                  colorgain_tuser;
+  wire [COLORGAIN_DATA_WIDTH-1:0]               colorgain_tdata;
+  wire                                          colorgain_tvalid;
+  wire                                          colorgain_tready;
+  wire                                          colorgain_tlast;
+  wire [TUSER_WIDTH-1:0]                        colorgain_tuser;
 
   colorgain #(
     .CFA_ORIENTATION                      (CFA_ORIENTATION),
+    .GAIN_WIDTH                           (COLORGAIN_GAIN_WIDTH),
+    .GAIN_FRACTIONAL_WIDTH                (COLORGAIN_GAIN_FRACTIONAL_WIDTH),
     .PIXEL_PER_CYCLE                      (PIXEL_PER_CYCLE),
     .PIXEL_BIT_WIDTH                      (COLORGAIN_PIXEL_BIT_WIDTH)
   ) colorgain_inst
@@ -181,7 +185,7 @@ module isp
     .clk                                  (clk),
     .rstn                                 (rstn),
 
-    // format: Q9.7
+    // format: UQ4.12
     .rgain                                (reg_rgain),
     .bgain                                (reg_bgain),
     .g0gain                               (reg_g0gain),

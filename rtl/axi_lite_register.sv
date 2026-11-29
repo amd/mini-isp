@@ -35,7 +35,7 @@ module axi_lite_register
 
     output wire [15:0]                    black_level,
 
-    // format: UQ9.7
+    // format: UQ4.12
     output wire [15:0]                    rgain,
     output wire [15:0]                    bgain,
     output wire [15:0]                    g0gain,
@@ -220,9 +220,9 @@ module axi_lite_register
 
     if (rstn == 1'b0) begin
       // bgain, rgain
-      registers[0] <= 32'h00800080;
+      registers[0] <= 32'h10001000;
       // g1gain, g0gain
-      registers[1] <= 32'h00800080;
+      registers[1] <= 32'h10001000;
       // ccm_r_g, ccm_r_r
       registers[2] <= 32'h00001000;
       // ccm_g_r, ccm_r_b
