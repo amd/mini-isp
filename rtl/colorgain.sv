@@ -11,6 +11,8 @@ module colorgain
     parameter PIXEL_PER_CYCLE                     = 4,
     // Pixel bit width. 8, 10, 12, 14, 16, 18
     parameter PIXEL_BIT_WIDTH                     = 14,
+    parameter GAIN_WIDTH                          = 16,
+    parameter GAIN_FRACTIONAL_WIDTH               = 12,
     parameter DATA_WIDTH                          = 8*$rtoi($floor((PIXEL_PER_CYCLE * PIXEL_BIT_WIDTH + 7)/8)),
     parameter TUSER_WIDTH                         = 1
   )
@@ -18,11 +20,11 @@ module colorgain
     input  wire                     clk,
     input  wire                     rstn,
 
-    // format: Q9.7
-    input  wire  [15:0]             rgain,
-    input  wire  [15:0]             bgain,
-    input  wire  [15:0]             g0gain,
-    input  wire  [15:0]             g1gain,
+    // format: UQ4.12
+    input  wire  [GAIN_WIDTH-1:0]   rgain,
+    input  wire  [GAIN_WIDTH-1:0]   bgain,
+    input  wire  [GAIN_WIDTH-1:0]   g0gain,
+    input  wire  [GAIN_WIDTH-1:0]   g1gain,
 
     input  wire  [DATA_WIDTH-1:0]   s_axis_tdata,
     input  wire                     s_axis_tvalid,
@@ -37,16 +39,16 @@ module colorgain
     output wire  [TUSER_WIDTH-1:0]  m_axis_tuser
   );
 
-  function [PIXEL_BIT_WIDTH-1:0] shift_and_saturate( input [PIXEL_BIT_WIDTH+16-1:0] mult_result );
+  function [PIXEL_BIT_WIDTH-1:0] shift_and_saturate( input [PIXEL_BIT_WIDTH+GAIN_WIDTH-1:0] mult_result );
     begin
-      shift_and_saturate = mult_result[PIXEL_BIT_WIDTH+16-1:PIXEL_BIT_WIDTH+8-1] == 'b0 ? mult_result[PIXEL_BIT_WIDTH+7-1:7] : '1;
+      shift_and_saturate = mult_result[PIXEL_BIT_WIDTH+GAIN_WIDTH-1:PIXEL_BIT_WIDTH+GAIN_FRACTIONAL_WIDTH] == 'b0 ? mult_result[PIXEL_BIT_WIDTH+GAIN_FRACTIONAL_WIDTH-1:GAIN_FRACTIONAL_WIDTH] : '1;
     end
   endfunction
 
-  reg [15:0]            int_rgain = 'b0;
-  reg [15:0]            int_bgain = 'b0;
-  reg [15:0]            int_g0gain = 'b0;
-  reg [15:0]            int_g1gain = 'b0;
+  reg [GAIN_WIDTH-1:0]  int_rgain = 'b0;
+  reg [GAIN_WIDTH-1:0]  int_bgain = 'b0;
+  reg [GAIN_WIDTH-1:0]  int_g0gain = 'b0;
+  reg [GAIN_WIDTH-1:0]  int_g1gain = 'b0;
 
   reg [DATA_WIDTH-1:0]  pipe_0_tdata;
   reg                   pipe_0_tvalid = 'b0;
@@ -131,8 +133,8 @@ module colorgain
 
       wire [PIXEL_BIT_WIDTH-1:0] pixel_0 = pipe_0_tdata[PIXEL_BIT_WIDTH-1:0];
 
-      reg [15:0] pixel_0_gain;
-      reg [15:0] pipe_1_pixel_0_gain;
+      reg [GAIN_WIDTH-1:0] pixel_0_gain;
+      reg [GAIN_WIDTH-1:0] pipe_1_pixel_0_gain;
       reg [PIXEL_BIT_WIDTH-1:0] pipe_1_pixel_0;
 
       always_comb begin
@@ -190,10 +192,10 @@ module colorgain
       wire [PIXEL_BIT_WIDTH-1:0] pixel_0 = pipe_0_tdata[PIXEL_BIT_WIDTH-1:0];
       wire [PIXEL_BIT_WIDTH-1:0] pixel_1 = pipe_0_tdata[2*PIXEL_BIT_WIDTH-1:PIXEL_BIT_WIDTH];
 
-      reg [15:0] pixel_0_gain;
-      reg [15:0] pixel_1_gain;
-      reg [15:0] pipe_1_pixel_0_gain;
-      reg [15:0] pipe_1_pixel_1_gain;
+      reg [GAIN_WIDTH-1:0] pixel_0_gain;
+      reg [GAIN_WIDTH-1:0] pixel_1_gain;
+      reg [GAIN_WIDTH-1:0] pipe_1_pixel_0_gain;
+      reg [GAIN_WIDTH-1:0] pipe_1_pixel_1_gain;
       reg [PIXEL_BIT_WIDTH-1:0] pipe_1_pixel_0;
       reg [PIXEL_BIT_WIDTH-1:0] pipe_1_pixel_1;
 
@@ -273,10 +275,10 @@ module colorgain
       wire [PIXEL_BIT_WIDTH-1:0] pixel_2 = pipe_0_tdata[3*PIXEL_BIT_WIDTH-1:2*PIXEL_BIT_WIDTH];
       wire [PIXEL_BIT_WIDTH-1:0] pixel_3 = pipe_0_tdata[4*PIXEL_BIT_WIDTH-1:3*PIXEL_BIT_WIDTH];
 
-      reg [15:0] pixel_0_gain;
-      reg [15:0] pixel_1_gain;
-      reg [15:0] pipe_1_pixel_0_gain;
-      reg [15:0] pipe_1_pixel_1_gain;
+      reg [GAIN_WIDTH-1:0] pixel_0_gain;
+      reg [GAIN_WIDTH-1:0] pixel_1_gain;
+      reg [GAIN_WIDTH-1:0] pipe_1_pixel_0_gain;
+      reg [GAIN_WIDTH-1:0] pipe_1_pixel_1_gain;
       reg [PIXEL_BIT_WIDTH-1:0] pipe_1_pixel_0;
       reg [PIXEL_BIT_WIDTH-1:0] pipe_1_pixel_1;
       reg [PIXEL_BIT_WIDTH-1:0] pipe_1_pixel_2;

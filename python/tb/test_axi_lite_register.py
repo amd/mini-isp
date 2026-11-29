@@ -67,10 +67,10 @@ async def test_axi_lite_register_basic(dut):
     # check reset values
     assert tb.dut.black_level.value.to_unsigned() == 256
 
-    assert tb.dut.rgain.value.to_unsigned() == 128
-    assert tb.dut.bgain.value.to_unsigned() == 128
-    assert tb.dut.g0gain.value.to_unsigned() == 128
-    assert tb.dut.g1gain.value.to_unsigned() == 128
+    assert tb.dut.rgain.value.to_unsigned() == 4096
+    assert tb.dut.bgain.value.to_unsigned() == 4096
+    assert tb.dut.g0gain.value.to_unsigned() == 4096
+    assert tb.dut.g1gain.value.to_unsigned() == 4096
 
     assert tb.dut.ccm_r_r.value.to_unsigned() == 4096
     assert tb.dut.ccm_r_g.value.to_unsigned() == 0
