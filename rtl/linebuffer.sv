@@ -36,6 +36,7 @@ module linebuffer
 
   localparam MEM_WIDTH  = PIXEL_PER_CYCLE * PIXEL_BIT_WIDTH;
   localparam MEM_DEPTH  = $clog2(MAX_RESOLUTION >> $clog2(PIXEL_PER_CYCLE));
+  localparam RAM_WIDTH  = (CONV_SIZE-1) * MEM_WIDTH;
 
   reg [$clog2(CONV_SIZE)-1:0]   ignore_lines;
   reg                           output_enable = '0;
@@ -53,7 +54,9 @@ module linebuffer
   reg                           pipe_1_tlast;
   reg [TUSER_WIDTH-1:0]         pipe_1_tuser;
 
-  reg [MEM_WIDTH-1:0]           line_data [CONV_SIZE-1:0];
+  reg [MEM_WIDTH-1:0]           line_data;
+  wire [RAM_WIDTH-1:0]          ram_w_data;
+  wire [RAM_WIDTH-1:0]          ram_r_data;
 
   wire [M_AXIS_DATA_WIDTH-1:0]  line_data_out;
 
@@ -62,26 +65,28 @@ module linebuffer
   reg [MEM_DEPTH-1:0]           write_counter = '0;
   reg                           write_en;
 
+  assign ram_w_data = {ram_r_data[RAM_WIDTH-MEM_WIDTH-1:0], line_data};
+
+  simple_dual_ported_ram #(
+    .DATA_WIDTH   (RAM_WIDTH),
+    .ADDR_WIDTH   (MEM_DEPTH)
+  ) sdpram
+  (
+    .clk      (clk),
+    .w_en     (write_en),
+    .w_addr   (write_counter),
+    .w_data   (ram_w_data),
+    .r_en     (read_en),
+    .r_addr   (read_counter),
+    .r_data   (ram_r_data)
+  );
+
   genvar i;
   generate
-    for (i=0; i < CONV_SIZE-1; i = i+1) begin : linebuffer_sdpram
-
-      simple_dual_ported_ram #(
-        .DATA_WIDTH   (MEM_WIDTH),
-        .ADDR_WIDTH   (MEM_DEPTH)
-      ) sdpram
-      (
-        .clk      (clk),
-        .w_en     (write_en),
-        .w_addr   (write_counter),
-        .w_data   (line_data[i]),
-        .r_en     (read_en),
-        .r_addr   (read_counter),
-        .r_data   (line_data[i+1])
-      );
+    for (i=0; i < CONV_SIZE-1; i = i+1) begin : linebuffer_remap
 
       // remap data from line buffers to match AXI video stream pixel data
-      assign line_data_out[(CONV_SIZE-i-2) * S_AXIS_DATA_WIDTH + MEM_WIDTH - 1 : (CONV_SIZE-i-2) * S_AXIS_DATA_WIDTH] = line_data[i+1];
+      assign line_data_out[(CONV_SIZE-i-2) * S_AXIS_DATA_WIDTH + MEM_WIDTH - 1 : (CONV_SIZE-i-2) * S_AXIS_DATA_WIDTH] = ram_r_data[i*MEM_WIDTH +: MEM_WIDTH];
 
     end
   endgenerate
@@ -106,7 +111,7 @@ module linebuffer
         // write current data to previous read location
         write_counter <= read_counter;
         write_en      <= '1;
-        line_data[0]  <= s_axis_tdata[MEM_WIDTH-1:0];
+        line_data     <= s_axis_tdata[MEM_WIDTH-1:0];
 
         output_enable_d <= output_enable;
         if (ignore_lines == '0) begin
