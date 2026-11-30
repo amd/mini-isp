@@ -130,7 +130,8 @@ class Rtl:
 
         # Run synthesis
         ys.run_pass(
-            f"synth_xilinx -family {family} -run :check -top {self._toplevel}", design
+            f"synth_xilinx -family {family} -flatten -run :check -top {self._toplevel}",
+            design,
         )
 
         ## Collect statistics
