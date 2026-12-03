@@ -5,8 +5,8 @@
 # SPDX-License-Identifier: MIT
 
 PLATFORM ?= vcs3
-VERSION ?= 2026_1
-VER ?= 2026.1
+VERSION ?= 2026_2
+VER ?= 2026.2
 BOARD ?= vcs3_camera
 TOPOLOGY ?= baseline
 
@@ -45,8 +45,8 @@ bitstream: project $(BITSTREAM)
 $(BITSTREAM): tcl/build_bitstream.tcl $(PROJ_LOCKFILE)
 	vivado -mode batch -notrace -source $< -tclargs $(VIVADO_PROJ_NAME) $(PLATFORM_NAME) $(TOPOLOGY)
 
-xsa: $(XSA) bitstream
-$(XSA): tcl/export_hardware.tcl $(PDI)
+xsa: bitstream $(XSA)
+$(XSA): tcl/export_hardware.tcl $(BITSTREAM)
 	vivado -mode batch -notrace -source $< -tclargs $(VIVADO_PROJ_NAME)
 
 clean:

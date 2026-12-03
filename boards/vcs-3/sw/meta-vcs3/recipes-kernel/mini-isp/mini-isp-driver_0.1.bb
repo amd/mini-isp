@@ -12,6 +12,6 @@ inherit module
 FILESEXTRAPATHS:prepend := "${THISDIR}/../../../../../../drivers/linux:"
 SRC_URI = "file://mini-isp"
 
-S = "${WORKDIR}/mini-isp"
+S = "${UNPACKDIR}/mini-isp"
 
 RPROVIDES:${PN} += "kernel-module-mini-isp"

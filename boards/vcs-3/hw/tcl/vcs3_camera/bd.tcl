@@ -25,16 +25,16 @@ set script_folder [_tcl::get_script_folder]
 ################################################################
 # Check if script is running in correct Vivado version.
 ################################################################
-set scripts_vivado_version 2026.1
-set current_vivado_version [version -short]
+set scripts_product_version 2026.2
+set current_product_version [version -short]
 
-if { [string first $scripts_vivado_version $current_vivado_version] == -1 } {
+if { [string first $scripts_product_version $current_product_version] == -1 } {
    puts ""
-   if { [string compare $scripts_vivado_version $current_vivado_version] > 0 } {
-      catch {common::send_gid_msg -ssname BD::TCL -id 2042 -severity "ERROR" " This script was generated using Vivado <$scripts_vivado_version> and is being run in <$current_vivado_version> of Vivado. Sourcing the script failed since it was created with a future version of Vivado."}
+   if { [string compare $scripts_product_version $current_product_version] > 0 } {
+      catch {common::send_gid_msg -ssname BD::TCL -id 2042 -severity "ERROR" " This script was generated using Vivado <$scripts_product_version> and is being run in Vivado <$current_product_version>. Sourcing the script failed since it was created with a future version of Vivado."}
 
    } else {
-     catch {common::send_gid_msg -ssname BD::TCL -id 2041 -severity "ERROR" "This script was generated using Vivado <$scripts_vivado_version> and is being run in <$current_vivado_version> of Vivado. Please run the script in Vivado <$scripts_vivado_version> then open the design in Vivado <$current_vivado_version>. Upgrade the design by running \"Tools => Report => Report IP Status...\", then run write_bd_tcl to create an updated script."}
+     catch {common::send_gid_msg -ssname BD::TCL -id 2041 -severity "ERROR" "This script was generated using Vivado <$scripts_product_version> and is being run in Vivado <$current_product_version>. Please run the script in Vivado <$scripts_product_version> then open the design in Vivado <$current_product_version>. Upgrade the design by running \"Tools => Report => Report IP Status...\", then run write_bd_tcl to create an updated script."}
 
    }
 
@@ -99,7 +99,7 @@ if { ${design_name} eq "" } {
    set errMsg "Design <$design_name> already exists in your project, please set the variable <design_name> to another value."
    set nRet 1
 } elseif { [get_files -quiet ${design_name}.bd] ne "" } {
-   # USE CASES:
+   # USE CASES: 
    #    6) Current opened design, has components, but diff names, design_name exists in project.
    #    7) No opened design, design_name exists in project.
 
@@ -133,21 +133,21 @@ set bCheckIPsPassed 1
 ##################################################################
 set bCheckIPs 1
 if { $bCheckIPs == 1 } {
-   set list_check_ips "\
+   set list_check_ips "\ 
 xilinx.com:ip:zynq_ultra_ps_e:3.5\
 xilinx.com:ip:xlconcat:2.1\
-xilinx.com:ip:mipi_dsi_tx_subsystem:3.0\
 xilinx.com:ip:axi_gpio:2.0\
 xilinx.com:ip:v_frmbuf_rd:3.1\
-xilinx.com:ip:v_mix:6.1\
 xilinx.com:ip:xlslice:1.0\
+xilinx.com:ip:mipi_dsi_tx_subsystem:3.0\
+xilinx.com:ip:v_mix:6.2\
 xilinx.com:ip:clk_wiz:6.0\
 xilinx.com:ip:proc_sys_reset:5.0\
 xilinx.com:ip:axis_subset_converter:1.1\
-xilinx.com:ip:v_proc_ss:2.3\
-xilinx.com:ip:mipi_csi2_rx_subsystem:6.0\
 xilinx.com:ip:v_frmbuf_wr:3.1\
 AMD.COM:ip:mini_isp:0.1\
+xilinx.com:ip:mipi_csi2_rx_subsystem:6.0\
+xilinx.com:ip:v_proc_ss:2.3\
 "
 
    set list_ips_missing ""
@@ -261,42 +261,6 @@ proc create_hier_cell_csi_rx_path1 { parentCell nameHier } {
   ] $axis_subset_converter_1
 
 
-  # Create instance: v_proc_ss_1, and set properties
-  set v_proc_ss_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:v_proc_ss:2.3 v_proc_ss_1 ]
-  set_property -dict [list \
-    CONFIG.C_COLORSPACE_SUPPORT {0} \
-    CONFIG.C_CSC_ENABLE_WINDOW {false} \
-    CONFIG.C_ENABLE_CSC {true} \
-    CONFIG.C_MAX_COLS {1920} \
-    CONFIG.C_MAX_DATA_WIDTH {8} \
-    CONFIG.C_MAX_ROWS {1080} \
-    CONFIG.C_SAMPLES_PER_CLK {2} \
-    CONFIG.C_TOPOLOGY {0} \
-  ] $v_proc_ss_1
-
-
-  # Create instance: mipi_csi2_rx_subsyst_1, and set properties
-  set mipi_csi2_rx_subsyst_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:mipi_csi2_rx_subsystem:6.0 mipi_csi2_rx_subsyst_1 ]
-  set_property -dict [list \
-    CONFIG.CLK_LANE_IO_LOC {H2} \
-    CONFIG.CMN_NUM_LANES {2} \
-    CONFIG.CMN_NUM_PIXELS {2} \
-    CONFIG.CMN_PXL_FORMAT {RAW10} \
-    CONFIG.CSI_BUF_DEPTH {4096} \
-    CONFIG.C_CLK_LANE_IO_POSITION {39} \
-    CONFIG.C_DATA_LANE0_IO_POSITION {41} \
-    CONFIG.C_DATA_LANE1_IO_POSITION {43} \
-    CONFIG.C_DPHY_LANES {2} \
-    CONFIG.C_HS_LINE_RATE {912} \
-    CONFIG.C_HS_SETTLE_NS {145} \
-    CONFIG.DATA_LANE0_IO_LOC {G2} \
-    CONFIG.DATA_LANE1_IO_LOC {F7} \
-    CONFIG.DPY_EN_REG_IF {false} \
-    CONFIG.DPY_LINE_RATE {912} \
-    CONFIG.SupportLevel {0} \
-  ] $mipi_csi2_rx_subsyst_1
-
-
   # Create instance: xlslice_10, and set properties
   set xlslice_10 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_10 ]
   set_property -dict [list \
@@ -345,6 +309,42 @@ proc create_hier_cell_csi_rx_path1 { parentCell nameHier } {
   ] $mini_isp_0
 
 
+  # Create instance: mipi_csi2_rx_subsyst_1, and set properties
+  set mipi_csi2_rx_subsyst_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:mipi_csi2_rx_subsystem:6.0 mipi_csi2_rx_subsyst_1 ]
+  set_property -dict [list \
+    CONFIG.CLK_LANE_IO_LOC {H2} \
+    CONFIG.CMN_NUM_LANES {2} \
+    CONFIG.CMN_NUM_PIXELS {2} \
+    CONFIG.CMN_PXL_FORMAT {RAW10} \
+    CONFIG.CSI_BUF_DEPTH {4096} \
+    CONFIG.C_CLK_LANE_IO_POSITION {39} \
+    CONFIG.C_DATA_LANE0_IO_POSITION {41} \
+    CONFIG.C_DATA_LANE1_IO_POSITION {43} \
+    CONFIG.C_DPHY_LANES {2} \
+    CONFIG.C_HS_LINE_RATE {912} \
+    CONFIG.C_HS_SETTLE_NS {145} \
+    CONFIG.DATA_LANE0_IO_LOC {G2} \
+    CONFIG.DATA_LANE1_IO_LOC {F7} \
+    CONFIG.DPY_EN_REG_IF {false} \
+    CONFIG.DPY_LINE_RATE {912} \
+    CONFIG.SupportLevel {0} \
+  ] $mipi_csi2_rx_subsyst_1
+
+
+  # Create instance: v_proc_ss_1, and set properties
+  set v_proc_ss_1 [ create_bd_cell -type ip -vlnv xilinx.com:ip:v_proc_ss:2.3 v_proc_ss_1 ]
+  set_property -dict [list \
+    CONFIG.C_COLORSPACE_SUPPORT {0} \
+    CONFIG.C_CSC_ENABLE_WINDOW {false} \
+    CONFIG.C_ENABLE_CSC {true} \
+    CONFIG.C_MAX_COLS {1920} \
+    CONFIG.C_MAX_DATA_WIDTH {8} \
+    CONFIG.C_MAX_ROWS {1080} \
+    CONFIG.C_SAMPLES_PER_CLK {2} \
+    CONFIG.C_TOPOLOGY {0} \
+  ] $v_proc_ss_1
+
+
   # Create interface connections
   connect_bd_intf_net -intf_net Conn1 [get_bd_intf_pins mipi_csi2_rx_subsyst_1/mipi_phy_if] [get_bd_intf_pins mipi_phy_if_1]
   connect_bd_intf_net -intf_net axis_subset_converter_1_M_AXIS [get_bd_intf_pins axis_subset_converter_1/M_AXIS] [get_bd_intf_pins mini_isp_0/s_axis]
@@ -359,13 +359,13 @@ proc create_hier_cell_csi_rx_path1 { parentCell nameHier } {
 
   # Create port connections
   connect_bd_net -net clk_wiz_1_clk_out2  [get_bd_pins ap_clk] \
+  [get_bd_pins mini_isp_0/aclk] \
   [get_bd_pins axis_subset_converter_1/aclk] \
   [get_bd_pins mipi_csi2_rx_subsyst_1/lite_aclk] \
   [get_bd_pins mipi_csi2_rx_subsyst_1/video_aclk] \
   [get_bd_pins v_frmbuf_wr_0/ap_clk] \
   [get_bd_pins v_proc_ss_1/aclk_axis] \
-  [get_bd_pins v_proc_ss_1/aclk_ctrl] \
-  [get_bd_pins mini_isp_0/aclk]
+  [get_bd_pins v_proc_ss_1/aclk_ctrl]
   connect_bd_net -net clkoutphy_in_1  [get_bd_pins clkoutphy_in] \
   [get_bd_pins mipi_csi2_rx_subsyst_1/clkoutphy_in]
   connect_bd_net -net dphy_clk_200M_1  [get_bd_pins dphy_clk_200M] \
@@ -378,10 +378,10 @@ proc create_hier_cell_csi_rx_path1 { parentCell nameHier } {
   [get_bd_pins xlslice_10/Din] \
   [get_bd_pins xlslice_11/Din]
   connect_bd_net -net s_axis_aresetn_1  [get_bd_pins lite_aresetn] \
+  [get_bd_pins mini_isp_0/aresetn] \
   [get_bd_pins axis_subset_converter_1/aresetn] \
   [get_bd_pins mipi_csi2_rx_subsyst_1/lite_aresetn] \
-  [get_bd_pins mipi_csi2_rx_subsyst_1/video_aresetn] \
-  [get_bd_pins mini_isp_0/aresetn]
+  [get_bd_pins mipi_csi2_rx_subsyst_1/video_aresetn]
   connect_bd_net -net v_frmbuf_wr_0_interrupt  [get_bd_pins v_frmbuf_wr_0/interrupt] \
   [get_bd_pins interrupt]
   connect_bd_net -net xlslice_10_Dout  [get_bd_pins xlslice_10/Dout] \
@@ -477,42 +477,6 @@ proc create_hier_cell_csi_rx_path0 { parentCell nameHier } {
   ] $axis_subset_converter_0
 
 
-  # Create instance: v_proc_ss_0, and set properties
-  set v_proc_ss_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:v_proc_ss:2.3 v_proc_ss_0 ]
-  set_property -dict [list \
-    CONFIG.C_COLORSPACE_SUPPORT {0} \
-    CONFIG.C_CSC_ENABLE_WINDOW {false} \
-    CONFIG.C_ENABLE_CSC {true} \
-    CONFIG.C_MAX_COLS {1920} \
-    CONFIG.C_MAX_DATA_WIDTH {8} \
-    CONFIG.C_MAX_ROWS {1080} \
-    CONFIG.C_SAMPLES_PER_CLK {2} \
-    CONFIG.C_TOPOLOGY {0} \
-  ] $v_proc_ss_0
-
-
-  # Create instance: mipi_csi2_rx_subsyst_0, and set properties
-  set mipi_csi2_rx_subsyst_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:mipi_csi2_rx_subsystem:6.0 mipi_csi2_rx_subsyst_0 ]
-  set_property -dict [list \
-    CONFIG.CLK_LANE_IO_LOC {T2} \
-    CONFIG.CMN_NUM_LANES {2} \
-    CONFIG.CMN_NUM_PIXELS {2} \
-    CONFIG.CMN_PXL_FORMAT {RAW10} \
-    CONFIG.CSI_BUF_DEPTH {4096} \
-    CONFIG.C_CLK_LANE_IO_POSITION {13} \
-    CONFIG.C_DATA_LANE0_IO_POSITION {21} \
-    CONFIG.C_DATA_LANE1_IO_POSITION {19} \
-    CONFIG.C_DPHY_LANES {2} \
-    CONFIG.C_HS_LINE_RATE {912} \
-    CONFIG.C_HS_SETTLE_NS {145} \
-    CONFIG.DATA_LANE0_IO_LOC {N2} \
-    CONFIG.DATA_LANE1_IO_LOC {R1} \
-    CONFIG.DPY_EN_REG_IF {false} \
-    CONFIG.DPY_LINE_RATE {912} \
-    CONFIG.SupportLevel {1} \
-  ] $mipi_csi2_rx_subsyst_0
-
-
   # Create instance: xlslice_2, and set properties
   set xlslice_2 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_2 ]
   set_property -dict [list \
@@ -561,6 +525,42 @@ proc create_hier_cell_csi_rx_path0 { parentCell nameHier } {
   ] $mini_isp_0
 
 
+  # Create instance: mipi_csi2_rx_subsyst_0, and set properties
+  set mipi_csi2_rx_subsyst_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:mipi_csi2_rx_subsystem:6.0 mipi_csi2_rx_subsyst_0 ]
+  set_property -dict [list \
+    CONFIG.CLK_LANE_IO_LOC {T2} \
+    CONFIG.CMN_NUM_LANES {2} \
+    CONFIG.CMN_NUM_PIXELS {2} \
+    CONFIG.CMN_PXL_FORMAT {RAW10} \
+    CONFIG.CSI_BUF_DEPTH {4096} \
+    CONFIG.C_CLK_LANE_IO_POSITION {13} \
+    CONFIG.C_DATA_LANE0_IO_POSITION {21} \
+    CONFIG.C_DATA_LANE1_IO_POSITION {19} \
+    CONFIG.C_DPHY_LANES {2} \
+    CONFIG.C_HS_LINE_RATE {912} \
+    CONFIG.C_HS_SETTLE_NS {145} \
+    CONFIG.DATA_LANE0_IO_LOC {N2} \
+    CONFIG.DATA_LANE1_IO_LOC {R1} \
+    CONFIG.DPY_EN_REG_IF {false} \
+    CONFIG.DPY_LINE_RATE {912} \
+    CONFIG.SupportLevel {1} \
+  ] $mipi_csi2_rx_subsyst_0
+
+
+  # Create instance: v_proc_ss_0, and set properties
+  set v_proc_ss_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:v_proc_ss:2.3 v_proc_ss_0 ]
+  set_property -dict [list \
+    CONFIG.C_COLORSPACE_SUPPORT {0} \
+    CONFIG.C_CSC_ENABLE_WINDOW {false} \
+    CONFIG.C_ENABLE_CSC {true} \
+    CONFIG.C_MAX_COLS {1920} \
+    CONFIG.C_MAX_DATA_WIDTH {8} \
+    CONFIG.C_MAX_ROWS {1080} \
+    CONFIG.C_SAMPLES_PER_CLK {2} \
+    CONFIG.C_TOPOLOGY {0} \
+  ] $v_proc_ss_0
+
+
   # Create interface connections
   connect_bd_intf_net -intf_net Conn1 [get_bd_intf_pins v_frmbuf_wr_0/s_axi_CTRL] [get_bd_intf_pins s_axi_CTRL3]
   connect_bd_intf_net -intf_net Conn2 [get_bd_intf_pins v_frmbuf_wr_0/m_axi_mm_video] [get_bd_intf_pins m_axi_mm_video]
@@ -575,13 +575,13 @@ proc create_hier_cell_csi_rx_path0 { parentCell nameHier } {
 
   # Create port connections
   connect_bd_net -net clk_wiz_1_clk_out2  [get_bd_pins ap_clk] \
+  [get_bd_pins mini_isp_0/aclk] \
   [get_bd_pins axis_subset_converter_0/aclk] \
   [get_bd_pins mipi_csi2_rx_subsyst_0/lite_aclk] \
   [get_bd_pins mipi_csi2_rx_subsyst_0/video_aclk] \
   [get_bd_pins v_frmbuf_wr_0/ap_clk] \
   [get_bd_pins v_proc_ss_0/aclk_axis] \
-  [get_bd_pins v_proc_ss_0/aclk_ctrl] \
-  [get_bd_pins mini_isp_0/aclk]
+  [get_bd_pins v_proc_ss_0/aclk_ctrl]
   connect_bd_net -net dphy_clk_200M_1  [get_bd_pins dphy_clk_200M] \
   [get_bd_pins mipi_csi2_rx_subsyst_0/dphy_clk_200M]
   connect_bd_net -net mipi_csi2_rx_subsyst_0_clkoutphy_out  [get_bd_pins mipi_csi2_rx_subsyst_0/clkoutphy_out] \
@@ -594,10 +594,10 @@ proc create_hier_cell_csi_rx_path0 { parentCell nameHier } {
   [get_bd_pins xlslice_2/Din] \
   [get_bd_pins xlslice_6/Din]
   connect_bd_net -net s_axis_aresetn_1  [get_bd_pins lite_aresetn] \
+  [get_bd_pins mini_isp_0/aresetn] \
   [get_bd_pins axis_subset_converter_0/aresetn] \
   [get_bd_pins mipi_csi2_rx_subsyst_0/lite_aresetn] \
-  [get_bd_pins mipi_csi2_rx_subsyst_0/video_aresetn] \
-  [get_bd_pins mini_isp_0/aresetn]
+  [get_bd_pins mipi_csi2_rx_subsyst_0/video_aresetn]
   connect_bd_net -net v_frmbuf_wr_0_interrupt  [get_bd_pins v_frmbuf_wr_0/interrupt] \
   [get_bd_pins interrupt]
   connect_bd_net -net xlslice_1_Dout_1  [get_bd_pins xlslice_6/Dout] \
@@ -833,31 +833,31 @@ proc create_hier_cell_peripherals_ss { parentCell nameHier } {
   [get_bd_pins rst_clk_200M/slowest_sync_clk]
   connect_bd_net -net clk_wiz_1_clk_out2  [get_bd_pins clk_wiz_1/clk_out2] \
   [get_bd_pins clk_out2] \
-  [get_bd_pins axi_interconnect_1/M11_ACLK] \
-  [get_bd_pins axi_interconnect_1/M10_ACLK] \
-  [get_bd_pins axi_interconnect_1/M09_ACLK] \
-  [get_bd_pins axi_interconnect_1/M08_ACLK] \
-  [get_bd_pins axi_interconnect_1/M07_ACLK] \
-  [get_bd_pins axi_interconnect_1/M06_ACLK] \
-  [get_bd_pins axi_interconnect_1/M05_ACLK] \
-  [get_bd_pins axi_interconnect_1/M04_ACLK] \
-  [get_bd_pins axi_interconnect_1/M03_ACLK] \
-  [get_bd_pins axi_interconnect_1/M02_ACLK] \
-  [get_bd_pins axi_interconnect_1/M01_ACLK] \
-  [get_bd_pins axi_interconnect_1/M00_ACLK] \
-  [get_bd_pins axi_interconnect_1/S00_ACLK] \
-  [get_bd_pins axi_interconnect_1/ACLK] \
   [get_bd_pins axi_interc_0/ACLK] \
   [get_bd_pins axi_interc_0/S00_ACLK] \
-  [get_bd_pins axi_interc_0/S01_ACLK] \
   [get_bd_pins axi_interc_0/M00_ACLK] \
+  [get_bd_pins axi_interc_0/S01_ACLK] \
   [get_bd_pins axi_interc_0/S02_ACLK] \
   [get_bd_pins axi_interc_0/S03_ACLK] \
   [get_bd_pins axi_interconnect_0/ACLK] \
   [get_bd_pins axi_interconnect_0/S00_ACLK] \
-  [get_bd_pins axi_interconnect_0/S01_ACLK] \
   [get_bd_pins axi_interconnect_0/M00_ACLK] \
+  [get_bd_pins axi_interconnect_0/S01_ACLK] \
   [get_bd_pins axi_interconnect_0/S02_ACLK] \
+  [get_bd_pins axi_interconnect_1/ACLK] \
+  [get_bd_pins axi_interconnect_1/S00_ACLK] \
+  [get_bd_pins axi_interconnect_1/M00_ACLK] \
+  [get_bd_pins axi_interconnect_1/M01_ACLK] \
+  [get_bd_pins axi_interconnect_1/M02_ACLK] \
+  [get_bd_pins axi_interconnect_1/M03_ACLK] \
+  [get_bd_pins axi_interconnect_1/M04_ACLK] \
+  [get_bd_pins axi_interconnect_1/M05_ACLK] \
+  [get_bd_pins axi_interconnect_1/M06_ACLK] \
+  [get_bd_pins axi_interconnect_1/M07_ACLK] \
+  [get_bd_pins axi_interconnect_1/M08_ACLK] \
+  [get_bd_pins axi_interconnect_1/M09_ACLK] \
+  [get_bd_pins axi_interconnect_1/M10_ACLK] \
+  [get_bd_pins axi_interconnect_1/M11_ACLK] \
   [get_bd_pins rst_clk_300M/slowest_sync_clk]
   connect_bd_net -net clk_wiz_1_locked  [get_bd_pins clk_wiz_1/locked] \
   [get_bd_pins rst_clk_200M/dcm_locked] \
@@ -872,33 +872,33 @@ proc create_hier_cell_peripherals_ss { parentCell nameHier } {
   connect_bd_net -net rst_clk_200M_peripheral_aresetn  [get_bd_pins rst_clk_200M/peripheral_aresetn] \
   [get_bd_pins axi_interconnect_1/M12_ARESETN]
   connect_bd_net -net rst_clk_300M_interconnect_aresetn  [get_bd_pins rst_clk_300M/interconnect_aresetn] \
-  [get_bd_pins axi_interconnect_1/ARESETN] \
   [get_bd_pins axi_interc_0/ARESETN] \
-  [get_bd_pins axi_interconnect_0/ARESETN]
+  [get_bd_pins axi_interconnect_0/ARESETN] \
+  [get_bd_pins axi_interconnect_1/ARESETN]
   connect_bd_net -net rst_clk_300M_peripheral_aresetn  [get_bd_pins rst_clk_300M/peripheral_aresetn] \
   [get_bd_pins peripheral_aresetn1] \
-  [get_bd_pins axi_interconnect_1/M11_ARESETN] \
-  [get_bd_pins axi_interconnect_1/M10_ARESETN] \
-  [get_bd_pins axi_interconnect_1/M09_ARESETN] \
-  [get_bd_pins axi_interconnect_1/M08_ARESETN] \
-  [get_bd_pins axi_interconnect_1/M07_ARESETN] \
-  [get_bd_pins axi_interconnect_1/M06_ARESETN] \
-  [get_bd_pins axi_interconnect_1/M05_ARESETN] \
-  [get_bd_pins axi_interconnect_1/M04_ARESETN] \
+  [get_bd_pins axi_interc_0/S00_ARESETN] \
+  [get_bd_pins axi_interc_0/M00_ARESETN] \
+  [get_bd_pins axi_interc_0/S01_ARESETN] \
+  [get_bd_pins axi_interc_0/S02_ARESETN] \
+  [get_bd_pins axi_interc_0/S03_ARESETN] \
+  [get_bd_pins axi_interconnect_0/S00_ARESETN] \
+  [get_bd_pins axi_interconnect_0/M00_ARESETN] \
+  [get_bd_pins axi_interconnect_0/S01_ARESETN] \
+  [get_bd_pins axi_interconnect_0/S02_ARESETN] \
   [get_bd_pins axi_interconnect_1/S00_ARESETN] \
   [get_bd_pins axi_interconnect_1/M00_ARESETN] \
   [get_bd_pins axi_interconnect_1/M01_ARESETN] \
   [get_bd_pins axi_interconnect_1/M02_ARESETN] \
   [get_bd_pins axi_interconnect_1/M03_ARESETN] \
-  [get_bd_pins axi_interc_0/S00_ARESETN] \
-  [get_bd_pins axi_interc_0/S01_ARESETN] \
-  [get_bd_pins axi_interc_0/M00_ARESETN] \
-  [get_bd_pins axi_interc_0/S02_ARESETN] \
-  [get_bd_pins axi_interc_0/S03_ARESETN] \
-  [get_bd_pins axi_interconnect_0/S00_ARESETN] \
-  [get_bd_pins axi_interconnect_0/S01_ARESETN] \
-  [get_bd_pins axi_interconnect_0/M00_ARESETN] \
-  [get_bd_pins axi_interconnect_0/S02_ARESETN]
+  [get_bd_pins axi_interconnect_1/M04_ARESETN] \
+  [get_bd_pins axi_interconnect_1/M05_ARESETN] \
+  [get_bd_pins axi_interconnect_1/M06_ARESETN] \
+  [get_bd_pins axi_interconnect_1/M07_ARESETN] \
+  [get_bd_pins axi_interconnect_1/M08_ARESETN] \
+  [get_bd_pins axi_interconnect_1/M09_ARESETN] \
+  [get_bd_pins axi_interconnect_1/M10_ARESETN] \
+  [get_bd_pins axi_interconnect_1/M11_ARESETN]
   connect_bd_net -net rst_clk_wiz_1_100M_peripheral_aresetn  [get_bd_pins rst_clk_80M/peripheral_aresetn] \
   [get_bd_pins peripheral_aresetn] \
   [get_bd_pins axi_interconnect_1/M13_ARESETN]
@@ -980,6 +980,55 @@ proc create_hier_cell_dsi_display_path { parentCell nameHier } {
   create_bd_pin -dir I -type rst s_axis_aresetn
   create_bd_pin -dir I -from 11 -to 0 Din
 
+  # Create instance: gpio_disp, and set properties
+  set gpio_disp [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_gpio:2.0 gpio_disp ]
+  set_property -dict [list \
+    CONFIG.C_ALL_OUTPUTS {1} \
+    CONFIG.C_DOUT_DEFAULT {0x00000001} \
+    CONFIG.C_GPIO_WIDTH {1} \
+  ] $gpio_disp
+
+
+  # Create instance: v_frmbuf_rd_0, and set properties
+  set v_frmbuf_rd_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:v_frmbuf_rd:3.1 v_frmbuf_rd_0 ]
+  set_property -dict [list \
+    CONFIG.HAS_BGR8 {1} \
+    CONFIG.HAS_BGRX8 {0} \
+    CONFIG.HAS_RGBX8 {0} \
+    CONFIG.HAS_UYVY8 {0} \
+    CONFIG.HAS_Y8 {0} \
+    CONFIG.HAS_YUV8 {0} \
+    CONFIG.HAS_YUVX8 {0} \
+    CONFIG.HAS_YUYV8 {0} \
+    CONFIG.HAS_Y_UV8 {0} \
+    CONFIG.HAS_Y_UV8_420 {1} \
+    CONFIG.HAS_Y_U_V8 {0} \
+    CONFIG.MAX_COLS {1920} \
+    CONFIG.MAX_DATA_WIDTH {8} \
+    CONFIG.MAX_NR_PLANES {2} \
+    CONFIG.MAX_ROWS {1080} \
+    CONFIG.SAMPLES_PER_CLOCK {2} \
+  ] $v_frmbuf_rd_0
+
+
+  # Create instance: xlslice_5, and set properties
+  set xlslice_5 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_5 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {5} \
+    CONFIG.DIN_TO {5} \
+    CONFIG.DIN_WIDTH {12} \
+  ] $xlslice_5
+
+
+  # Create instance: xlslice_4, and set properties
+  set xlslice_4 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_4 ]
+  set_property -dict [list \
+    CONFIG.DIN_FROM {4} \
+    CONFIG.DIN_TO {4} \
+    CONFIG.DIN_WIDTH {12} \
+  ] $xlslice_4
+
+
   # Create instance: dsitx_0, and set properties
   set dsitx_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:mipi_dsi_tx_subsystem:3.0 dsitx_0 ]
   set_property -dict [list \
@@ -1028,39 +1077,8 @@ proc create_hier_cell_dsi_display_path { parentCell nameHier } {
    CONFIG.POLARITY {ACTIVE_LOW} \
  ] [get_bd_pins $dsitx_0/s_axis_aresetn]
 
-  # Create instance: gpio_disp, and set properties
-  set gpio_disp [ create_bd_cell -type ip -vlnv xilinx.com:ip:axi_gpio:2.0 gpio_disp ]
-  set_property -dict [list \
-    CONFIG.C_ALL_OUTPUTS {1} \
-    CONFIG.C_DOUT_DEFAULT {0x00000001} \
-    CONFIG.C_GPIO_WIDTH {1} \
-  ] $gpio_disp
-
-
-  # Create instance: v_frmbuf_rd_0, and set properties
-  set v_frmbuf_rd_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:v_frmbuf_rd:3.1 v_frmbuf_rd_0 ]
-  set_property -dict [list \
-    CONFIG.HAS_BGR8 {1} \
-    CONFIG.HAS_BGRX8 {0} \
-    CONFIG.HAS_RGBX8 {0} \
-    CONFIG.HAS_UYVY8 {0} \
-    CONFIG.HAS_Y8 {0} \
-    CONFIG.HAS_YUV8 {0} \
-    CONFIG.HAS_YUVX8 {0} \
-    CONFIG.HAS_YUYV8 {0} \
-    CONFIG.HAS_Y_UV8 {0} \
-    CONFIG.HAS_Y_UV8_420 {1} \
-    CONFIG.HAS_Y_U_V8 {0} \
-    CONFIG.MAX_COLS {1920} \
-    CONFIG.MAX_DATA_WIDTH {8} \
-    CONFIG.MAX_NR_PLANES {2} \
-    CONFIG.MAX_ROWS {1080} \
-    CONFIG.SAMPLES_PER_CLOCK {2} \
-  ] $v_frmbuf_rd_0
-
-
   # Create instance: v_mix_0, and set properties
-  set v_mix_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:v_mix:6.1 v_mix_0 ]
+  set v_mix_0 [ create_bd_cell -type ip -vlnv xilinx.com:ip:v_mix:6.2 v_mix_0 ]
   set_property -dict [list \
     CONFIG.AXIMM_DATA_WIDTH {128} \
     CONFIG.C_M_AXI_MM_VIDEO1_DATA_WIDTH {128} \
@@ -1082,24 +1100,6 @@ proc create_hier_cell_dsi_display_path { parentCell nameHier } {
     CONFIG.NR_LAYERS {4} \
     CONFIG.SAMPLES_PER_CLOCK {2} \
   ] $v_mix_0
-
-
-  # Create instance: xlslice_5, and set properties
-  set xlslice_5 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_5 ]
-  set_property -dict [list \
-    CONFIG.DIN_FROM {5} \
-    CONFIG.DIN_TO {5} \
-    CONFIG.DIN_WIDTH {12} \
-  ] $xlslice_5
-
-
-  # Create instance: xlslice_4, and set properties
-  set xlslice_4 [ create_bd_cell -type ip -vlnv xilinx.com:ip:xlslice:1.0 xlslice_4 ]
-  set_property -dict [list \
-    CONFIG.DIN_FROM {4} \
-    CONFIG.DIN_TO {4} \
-    CONFIG.DIN_WIDTH {12} \
-  ] $xlslice_4
 
 
   # Create interface connections
@@ -2066,12 +2066,12 @@ MIO#GPIO1 MIO#GPIO1 MIO#SPI 1#GPIO1 MIO#GPIO1 MIO#SPI 1#SPI 1#SPI 1#GPIO1 MIO#GP
     CONFIG.PSU__PRESET_APPLIED {1} \
     CONFIG.PSU__PROTECTION__DDR_SEGMENTS {NONE} \
     CONFIG.PSU__PROTECTION__ENABLE {0} \
-    CONFIG.PSU__PROTECTION__FPD_SEGMENTS {SA:0xFD1A0000; SIZE:1280; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware     |      SA:0xFD000000; SIZE:64; UNIT:KB; RegionTZ:Secure;\
-WrAllowed:Read/Write; subsystemId:PMU Firmware     |      SA:0xFD010000; SIZE:64; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware     |      SA:0xFD020000; SIZE:64; UNIT:KB; RegionTZ:Secure;\
-WrAllowed:Read/Write; subsystemId:PMU Firmware     |      SA:0xFD030000; SIZE:64; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware     |      SA:0xFD040000; SIZE:64; UNIT:KB; RegionTZ:Secure;\
-WrAllowed:Read/Write; subsystemId:PMU Firmware     |      SA:0xFD050000; SIZE:64; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware     |      SA:0xFD610000; SIZE:512; UNIT:KB; RegionTZ:Secure;\
-WrAllowed:Read/Write; subsystemId:PMU Firmware     |      SA:0xFD5D0000; SIZE:64; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware     |     SA:0xFD1A0000 ; SIZE:1280; UNIT:KB;\
-RegionTZ:Secure ; WrAllowed:Read/Write; subsystemId:Secure Subsystem} \
+    CONFIG.PSU__PROTECTION__FPD_SEGMENTS {SA:0xFD1A0000; SIZE:1280; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware      |       SA:0xFD000000; SIZE:64; UNIT:KB; RegionTZ:Secure;\
+WrAllowed:Read/Write; subsystemId:PMU Firmware      |       SA:0xFD010000; SIZE:64; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware      |       SA:0xFD020000; SIZE:64; UNIT:KB;\
+RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware      |       SA:0xFD030000; SIZE:64; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware      |       SA:0xFD040000;\
+SIZE:64; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware      |       SA:0xFD050000; SIZE:64; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware      |  \
+    SA:0xFD610000; SIZE:512; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware      |       SA:0xFD5D0000; SIZE:64; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU\
+Firmware      |      SA:0xFD1A0000 ; SIZE:1280; UNIT:KB; RegionTZ:Secure ; WrAllowed:Read/Write; subsystemId:Secure Subsystem} \
     CONFIG.PSU__PROTECTION__LPD_SEGMENTS {SA:0xFF980000; SIZE:64; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware| SA:0xFF5E0000; SIZE:2560; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write;\
 subsystemId:PMU Firmware| SA:0xFFCC0000; SIZE:64; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware| SA:0xFF180000; SIZE:768; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU\
 Firmware| SA:0xFF410000; SIZE:640; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware| SA:0xFFA70000; SIZE:64; UNIT:KB; RegionTZ:Secure; WrAllowed:Read/Write; subsystemId:PMU Firmware|\
@@ -2355,7 +2355,7 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
   assign_bd_address -offset 0xA0110000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs dsi_display_path/v_frmbuf_rd_0/s_axi_CTRL/Reg] -force
   assign_bd_address -offset 0xA0020000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs csi_rx_path0/v_frmbuf_wr_0/s_axi_CTRL/Reg] -force
   assign_bd_address -offset 0xA0090000 -range 0x00010000 -with_name SEG_v_frmbuf_wr_0_Reg_1 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs csi_rx_path1/v_frmbuf_wr_0/s_axi_CTRL/Reg] -force
-  assign_bd_address -offset 0xA0120000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs dsi_display_path/v_mix_0/s_axi_CTRL/Reg] -force
+  assign_bd_address -offset 0xA0010000 -range 0x00010000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs dsi_display_path/v_mix_0/s_axi_CTRL/Reg] -force
   assign_bd_address -offset 0xA0040000 -range 0x00040000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs csi_rx_path0/v_proc_ss_0/s_axi_ctrl/Reg] -force
   assign_bd_address -offset 0xA00C0000 -range 0x00040000 -target_address_space [get_bd_addr_spaces zynq_ultra_ps_e_0/Data] [get_bd_addr_segs csi_rx_path1/v_proc_ss_1/s_axi_ctrl/Reg] -force
   assign_bd_address -offset 0x00000000 -range 0x80000000 -target_address_space [get_bd_addr_spaces dsi_display_path/v_frmbuf_rd_0/Data_m_axi_mm_video] [get_bd_addr_segs zynq_ultra_ps_e_0/SAXIGP2/HP0_DDR_LOW] -force
@@ -2400,3 +2400,5 @@ Port;FD4A0000;FD4AFFFF;0|FPD;DPDMA;FD4C0000;FD4CFFFF;0|FPD;DDR_XMPU5_CFG;FD05000
 ##################################################################
 
 create_root_design ""
+
+

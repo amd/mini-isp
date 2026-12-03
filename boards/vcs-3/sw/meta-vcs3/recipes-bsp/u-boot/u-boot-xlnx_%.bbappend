@@ -3,6 +3,6 @@
 
 # SPDX-License-Identifier: MIT
 
-FILESEXTRAPATHS:append := "${THISDIR}/files"
+FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 SRC_URI:append = " file://user.cfg"
 SRC_URI:remove = "${EDF_BOOTCMD_CFG}"
