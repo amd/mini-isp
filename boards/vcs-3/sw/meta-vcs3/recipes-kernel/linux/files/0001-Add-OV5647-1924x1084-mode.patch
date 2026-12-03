@@ -3,6 +3,8 @@ From: Timor Knudsen <timor.knudsen@amd.com>
 Date: Sat, 26 Sep 2026 17:14:02 +0100
 Subject: [PATCH] Add OV5647 1924x1084 mode
 
+Upstream-Status: Inappropriate [board specific]
+
 ---
  drivers/media/i2c/ov5647.c | 110 +++++++++++++++++++++++++++++++++++++
  1 file changed, 110 insertions(+)

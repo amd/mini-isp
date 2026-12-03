@@ -11,12 +11,12 @@ export PLNX_TMPDIR ?=
 
 export VIVADO_PROJ_NAME = proj_$(BOARD)_$(TOPOLOGY)
 PLATFORM = vcs3
-VERSION  = 2026_1
-VER      = 2026.1
+VERSION  = 2026_2
+VER      = 2026.2
 TOPOLOGY := baseline
 
 .PHONY: all
-all: xsa ## Builds entire vision hub firmware package
+all: sw ## Builds entire firmware package
 
 .PHONY: check_env
 check_env:
@@ -28,24 +28,21 @@ ifneq ($(BOARD), $(filter $(BOARD), vcs3_camera))
 	$(error BOARD is $(BOARD) but must be one of: vcs3_camera)
 endif
 
-VIVADO_BUILD_DIR := $(CWD)/hw/build/$(VIVADO_PROJ_NAME)
-VIVADO_LOCKFILE := $(VIVADO_BUILD_DIR)/.lock
 .PHONY: hw
-hw: $(VIVADO_LOCKFILE) check_env ## Generate Vivado project
-$(VIVADO_LOCKFILE): $(MAKE_CONFIG_FILE)
+hw: check_env ## Generate Vivado project
 	$(MAKE) -C hw project
 
-BITSTREAM := $(VIVADO_BUILD_DIR)/$(VIVADO_PROJ_NAME).runs/impl_1/design_1_wrapper.bit
 .PHONY: bitstream
-bitstream: hw $(BITSTREAM) ## Run Vivado implementation to generate bitstream
-$(BITSTREAM): $(VIVADO_LOCKFILE)
+bitstream: check_env ## Run Vivado implementation to generate bitstream
 	$(MAKE) -C hw bitstream
 
-XSA := $(VIVADO_BUILD_DIR)/$(VIVADO_PROJ_NAME).xsa
 .PHONY: xsa
-xsa: $(XSA) bitstream ## Export hardware to generate XSA file
-$(XSA): $(VIVADO_LOCKFILE)
+xsa: check_env ## Export hardware to generate XSA file
 	$(MAKE) -C hw xsa
+
+.PHONY: sw
+sw: xsa ## Build Yocto image from the exported XSA
+	$(MAKE) -C sw build BOARD=$(BOARD) TOPOLOGY=$(TOPOLOGY) VIVADO_PROJ_NAME=$(VIVADO_PROJ_NAME)
 
 .PHONY: open_hw_gui
 open_hw_gui: hw ## Open Vivado project GUI for debugging
@@ -55,8 +52,12 @@ open_hw_gui: hw ## Open Vivado project GUI for debugging
 clean_hw: ## Clean Vivado build
 	$(MAKE) -C hw clean
 
+.PHONY: clean_sw
+clean_sw: ## Clean Yocto image build (skipped if Yocto not initialised)
+	if [ -f sw/yocto/edf-init-build-env ]; then $(MAKE) -C sw clean; fi
+
 .PHONY: clean
-clean: clean_hw  ## Clean everything
+clean: clean_hw clean_sw ## Clean everything
 
 DATE := $(shell date +%Y_%m_%d)
 .PHONY: archive
@@ -64,7 +65,7 @@ archive: clean ## Create a .zip of this project
 	$(eval HASH=$(shell git rev-parse --short=7 HEAD))
 	cd ..
 	zip -r $(DATE)_$(PLATFORM).$(HASH).zip $(PLATFORM) \
-		-x $(shell basename $(CWD))/.vscode/\*
+		-x $(shell basename $(CURDIR))/.vscode/\*
 
 .PHONY: help
 help: ## Print this message
