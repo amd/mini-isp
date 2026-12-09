@@ -20,7 +20,11 @@
 #include <linux/property.h>
 
 #include <media/media-entity.h>
+#include <media/v4l2-ctrls.h>
+#include <media/v4l2-event.h>
 #include <media/v4l2-subdev.h>
+
+#include "mini-isp.h"
 
 #define MINI_ISP_PAD_SINK 0
 #define MINI_ISP_PAD_SOURCE 1
@@ -31,6 +35,75 @@
 #define MINI_ISP_MIN_SIZE 32
 #define MINI_ISP_DEF_WIDTH (1920 + 2 * MINI_ISP_BORDER)
 #define MINI_ISP_DEF_HEIGHT (1080 + 2 * MINI_ISP_BORDER)
+
+/*
+ * Every register holds two 16-bit fields: field n is in register n / 2, at
+ * bit 16 * (n % 2).
+ */
+#define MINI_ISP_FIELD_RGAIN 0
+#define MINI_ISP_FIELD_BGAIN 1
+#define MINI_ISP_FIELD_G0GAIN 2
+#define MINI_ISP_FIELD_G1GAIN 3
+#define MINI_ISP_FIELD_CCM_RR 4
+#define MINI_ISP_FIELD_CCM_RG 5
+#define MINI_ISP_FIELD_CCM_RB 6
+#define MINI_ISP_FIELD_CCM_GR 7
+#define MINI_ISP_FIELD_CCM_GG 8
+#define MINI_ISP_FIELD_CCM_GB 9
+#define MINI_ISP_FIELD_CCM_BR 10
+#define MINI_ISP_FIELD_CCM_BG 11
+#define MINI_ISP_FIELD_CCM_BB 12
+#define MINI_ISP_FIELD_BLACKLEVEL 13
+#define MINI_ISP_NUM_FIELDS 14
+
+struct mini_isp_ctrl_desc {
+	u32 id;
+	const char *name;
+	s32 min;
+	s32 max;
+	s32 def;
+	u8 field;
+};
+
+#define MINI_ISP_CTRL_UNSIGNED(_id, _name, _def, _field) \
+	{ _id, _name, 0, 65535, _def, _field }
+#define MINI_ISP_CTRL_SIGNED(_id, _name, _def, _field) \
+	{ _id, _name, -32768, 32767, _def, _field }
+
+/* The defaults are the reset values of the registers */
+static const struct mini_isp_ctrl_desc mini_isp_ctrl_descs[] = {
+	MINI_ISP_CTRL_UNSIGNED(MINI_ISP_CID_BLACK_LEVEL, "Black Level", 256,
+			       MINI_ISP_FIELD_BLACKLEVEL),
+	MINI_ISP_CTRL_UNSIGNED(MINI_ISP_CID_GAIN_RED, "Gain Red",
+			       MINI_ISP_GAIN_ONE, MINI_ISP_FIELD_RGAIN),
+	/* The fields of the two greens are for the CFA orientations GR and RG */
+	MINI_ISP_CTRL_UNSIGNED(MINI_ISP_CID_GAIN_GREEN_RED, "Gain Green Red",
+			       MINI_ISP_GAIN_ONE, MINI_ISP_FIELD_G0GAIN),
+	MINI_ISP_CTRL_UNSIGNED(MINI_ISP_CID_GAIN_GREEN_BLUE, "Gain Green Blue",
+			       MINI_ISP_GAIN_ONE, MINI_ISP_FIELD_G1GAIN),
+	MINI_ISP_CTRL_UNSIGNED(MINI_ISP_CID_GAIN_BLUE, "Gain Blue",
+			       MINI_ISP_GAIN_ONE, MINI_ISP_FIELD_BGAIN),
+	MINI_ISP_CTRL_SIGNED(MINI_ISP_CID_CCM_RR, "CCM RR", MINI_ISP_CCM_ONE,
+			     MINI_ISP_FIELD_CCM_RR),
+	MINI_ISP_CTRL_SIGNED(MINI_ISP_CID_CCM_RG, "CCM RG", 0,
+			     MINI_ISP_FIELD_CCM_RG),
+	MINI_ISP_CTRL_SIGNED(MINI_ISP_CID_CCM_RB, "CCM RB", 0,
+			     MINI_ISP_FIELD_CCM_RB),
+	MINI_ISP_CTRL_SIGNED(MINI_ISP_CID_CCM_GR, "CCM GR", 0,
+			     MINI_ISP_FIELD_CCM_GR),
+	MINI_ISP_CTRL_SIGNED(MINI_ISP_CID_CCM_GG, "CCM GG", MINI_ISP_CCM_ONE,
+			     MINI_ISP_FIELD_CCM_GG),
+	MINI_ISP_CTRL_SIGNED(MINI_ISP_CID_CCM_GB, "CCM GB", 0,
+			     MINI_ISP_FIELD_CCM_GB),
+	MINI_ISP_CTRL_SIGNED(MINI_ISP_CID_CCM_BR, "CCM BR", 0,
+			     MINI_ISP_FIELD_CCM_BR),
+	MINI_ISP_CTRL_SIGNED(MINI_ISP_CID_CCM_BG, "CCM BG", 0,
+			     MINI_ISP_FIELD_CCM_BG),
+	MINI_ISP_CTRL_SIGNED(MINI_ISP_CID_CCM_BB, "CCM BB", MINI_ISP_CCM_ONE,
+			     MINI_ISP_FIELD_CCM_BB),
+};
+
+static_assert(ARRAY_SIZE(mini_isp_ctrl_descs) == MINI_ISP_NUM_FIELDS);
 
 struct mini_isp_bayer_format {
 	u32 bits;
@@ -63,9 +136,16 @@ struct mini_isp_rgb_format {
 
 static const struct mini_isp_rgb_format mini_isp_rgb_formats[] = {
 	{ 8, MEDIA_BUS_FMT_RBG888_1X24 },
+	/* Codes that only the Xilinx kernel has */
+#ifdef MEDIA_BUS_FMT_RBG101010_1X30
 	{ 10, MEDIA_BUS_FMT_RBG101010_1X30 },
+#endif
+#ifdef MEDIA_BUS_FMT_RBG121212_1X36
 	{ 12, MEDIA_BUS_FMT_RBG121212_1X36 },
+#endif
+#ifdef MEDIA_BUS_FMT_RBG161616_1X48
 	{ 16, MEDIA_BUS_FMT_RBG161616_1X48 },
+#endif
 };
 
 struct mini_isp {
@@ -75,7 +155,11 @@ struct mini_isp {
 	struct media_pad pads[MINI_ISP_NUM_PADS];
 	struct mutex lock;
 	struct v4l2_mbus_framefmt formats[MINI_ISP_NUM_PADS];
+	struct v4l2_ctrl_handler ctrl_handler;
+	/* One cluster, in the order of mini_isp_ctrl_descs */
+	struct v4l2_ctrl *ctrls[MINI_ISP_NUM_FIELDS];
 
+	u32 cfa;
 	u32 sink_code;
 	u32 source_code;
 	u32 max_width;
@@ -85,6 +169,109 @@ struct mini_isp {
 static inline struct mini_isp *to_mini_isp(struct v4l2_subdev *sd)
 {
 	return container_of(sd, struct mini_isp, sd);
+}
+
+static unsigned int mini_isp_ctrl_field(const struct mini_isp *isp,
+					unsigned int index)
+{
+	unsigned int field = mini_isp_ctrl_descs[index].field;
+
+	/*
+	 * G0 is the green of the first line of a frame: the line with the red
+	 * pixels for the CFA orientations GR and RG, the line with the blue
+	 * pixels for BG and GB.
+	 */
+	if (isp->cfa < 2) {
+		if (field == MINI_ISP_FIELD_G0GAIN)
+			return MINI_ISP_FIELD_G1GAIN;
+		if (field == MINI_ISP_FIELD_G1GAIN)
+			return MINI_ISP_FIELD_G0GAIN;
+	}
+
+	return field;
+}
+
+/*
+ * The controls are one cluster: this is called once for all controls set with
+ * one ioctl, and every control holds its new or else its current value.
+ */
+static int mini_isp_s_ctrl(struct v4l2_ctrl *ctrl)
+{
+	struct mini_isp *isp =
+		container_of(ctrl->handler, struct mini_isp, ctrl_handler);
+	u16 fields[MINI_ISP_NUM_FIELDS];
+	unsigned int i;
+
+	for (i = 0; i < MINI_ISP_NUM_FIELDS; i++)
+		fields[mini_isp_ctrl_field(isp, i)] = isp->ctrls[i]->val;
+
+	for (i = 0; i < MINI_ISP_NUM_FIELDS; i += 2)
+		writel(fields[i] | (u32)fields[i + 1] << 16,
+		       isp->regs + i * 2);
+
+	return 0;
+}
+
+static const struct v4l2_ctrl_ops mini_isp_ctrl_ops = {
+	.s_ctrl = mini_isp_s_ctrl,
+};
+
+static int mini_isp_init_ctrls(struct mini_isp *isp)
+{
+	struct v4l2_ctrl_handler *handler = &isp->ctrl_handler;
+	u16 fields[MINI_ISP_NUM_FIELDS];
+	unsigned int i;
+	int ret;
+
+	v4l2_ctrl_handler_init(handler, MINI_ISP_NUM_FIELDS);
+
+	for (i = 0; i < MINI_ISP_NUM_FIELDS; i++) {
+		const struct mini_isp_ctrl_desc *desc = &mini_isp_ctrl_descs[i];
+		const struct v4l2_ctrl_config config = {
+			.ops = &mini_isp_ctrl_ops,
+			.id = desc->id,
+			.name = desc->name,
+			.type = V4L2_CTRL_TYPE_INTEGER,
+			.min = desc->min,
+			.max = desc->max,
+			.step = 1,
+			.def = desc->def,
+		};
+
+		isp->ctrls[i] = v4l2_ctrl_new_custom(handler, &config, NULL);
+	}
+
+	if (handler->error) {
+		ret = handler->error;
+		v4l2_ctrl_handler_free(handler);
+		return ret;
+	}
+
+	v4l2_ctrl_cluster(MINI_ISP_NUM_FIELDS, isp->ctrls);
+
+	/*
+	 * The controls start with what the registers hold, and nothing is
+	 * written: the reset values, or what was set before the driver was
+	 * bound.
+	 */
+	for (i = 0; i < MINI_ISP_NUM_FIELDS; i += 2) {
+		u32 reg = readl(isp->regs + i * 2);
+
+		fields[i] = reg;
+		fields[i + 1] = reg >> 16;
+	}
+
+	for (i = 0; i < MINI_ISP_NUM_FIELDS; i++) {
+		struct v4l2_ctrl *ctrl = isp->ctrls[i];
+		u16 field = fields[mini_isp_ctrl_field(isp, i)];
+
+		ctrl->val = ctrl->minimum < 0 ? (s16)field : field;
+		ctrl->cur.val = ctrl->val;
+	}
+
+	isp->sd.ctrl_handler = handler;
+
+	return 0;
 }
 
 static void mini_isp_adjust_sink(struct mini_isp *isp,
@@ -223,7 +410,13 @@ static const struct v4l2_subdev_pad_ops mini_isp_pad_ops = {
 	.set_fmt = mini_isp_set_format,
 };
 
+static const struct v4l2_subdev_core_ops mini_isp_core_ops = {
+	.subscribe_event = v4l2_ctrl_subdev_subscribe_event,
+	.unsubscribe_event = v4l2_event_subdev_unsubscribe,
+};
+
 static const struct v4l2_subdev_ops mini_isp_ops = {
+	.core = &mini_isp_core_ops,
 	.pad = &mini_isp_pad_ops,
 };
 
@@ -256,6 +449,8 @@ static int mini_isp_parse_dt(struct mini_isp *isp)
 	if (cfa >= ARRAY_SIZE(mini_isp_bayer_formats[0].codes))
 		return dev_err_probe(dev, -EINVAL,
 				     "invalid xlnx,cfa-orientation %u\n", cfa);
+
+	isp->cfa = cfa;
 
 	for (i = 0; i < ARRAY_SIZE(mini_isp_bayer_formats); i++)
 		if (mini_isp_bayer_formats[i].bits == pixel_bits)
@@ -327,9 +522,13 @@ static int mini_isp_probe(struct platform_device *pdev)
 	sd->internal_ops = &mini_isp_internal_ops;
 	sd->dev = dev;
 	sd->owner = THIS_MODULE;
-	sd->flags |= V4L2_SUBDEV_FL_HAS_DEVNODE;
+	sd->flags |= V4L2_SUBDEV_FL_HAS_DEVNODE | V4L2_SUBDEV_FL_HAS_EVENTS;
 	strscpy(sd->name, dev_name(dev), sizeof(sd->name));
 	v4l2_set_subdevdata(sd, isp);
+
+	ret = mini_isp_init_ctrls(isp);
+	if (ret)
+		return dev_err_probe(dev, ret, "failed to create controls\n");
 
 	sd->entity.function = MEDIA_ENT_F_PROC_VIDEO_ISP;
 	sd->entity.ops = &mini_isp_media_ops;
@@ -337,14 +536,17 @@ static int mini_isp_probe(struct platform_device *pdev)
 	isp->pads[MINI_ISP_PAD_SOURCE].flags = MEDIA_PAD_FL_SOURCE;
 
 	ret = media_entity_pads_init(&sd->entity, MINI_ISP_NUM_PADS, isp->pads);
-	if (ret)
+	if (ret) {
+		v4l2_ctrl_handler_free(&isp->ctrl_handler);
 		return ret;
+	}
 
 	platform_set_drvdata(pdev, isp);
 
 	ret = v4l2_async_register_subdev(sd);
 	if (ret) {
 		media_entity_cleanup(&sd->entity);
+		v4l2_ctrl_handler_free(&isp->ctrl_handler);
 		return dev_err_probe(dev, ret, "failed to register subdev\n");
 	}
 
@@ -360,6 +562,7 @@ static void mini_isp_remove(struct platform_device *pdev)
 
 	v4l2_async_unregister_subdev(&isp->sd);
 	media_entity_cleanup(&isp->sd.entity);
+	v4l2_ctrl_handler_free(&isp->ctrl_handler);
 }
 
 static const struct of_device_id mini_isp_of_match[] = {
@@ -382,3 +585,5 @@ module_platform_driver(mini_isp_driver);
 MODULE_AUTHOR("Timor Knudsen <timor.knudsen@amd.com>");
 MODULE_DESCRIPTION("Mini-ISP V4L2 subdevice driver");
 MODULE_LICENSE("GPL");
+/* For platform devices that are not created from a device tree */
+MODULE_ALIAS("platform:mini-isp");
