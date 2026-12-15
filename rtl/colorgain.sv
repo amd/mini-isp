@@ -45,6 +45,9 @@ module colorgain
     end
   endfunction
 
+  localparam PRODUCT_WIDTH  = PIXEL_BIT_WIDTH + GAIN_WIDTH;
+  localparam FULL_WIDTH     = PIXEL_PER_CYCLE * PRODUCT_WIDTH;
+
   reg [GAIN_WIDTH-1:0]  int_rgain = 'b0;
   reg [GAIN_WIDTH-1:0]  int_bgain = 'b0;
   reg [GAIN_WIDTH-1:0]  int_g0gain = 'b0;
@@ -62,24 +65,30 @@ module colorgain
   reg                   pipe_1_tlast;
   reg [TUSER_WIDTH-1:0] pipe_1_tuser;
 
-  reg [DATA_WIDTH-1:0]  pipe_2_tdata;
+  reg [FULL_WIDTH-1:0]  pipe_2_product;
   reg                   pipe_2_tvalid = 'b0;
   wire                  pipe_2_tready;
   reg                   pipe_2_tlast;
   reg [TUSER_WIDTH-1:0] pipe_2_tuser;
 
-  reg [DATA_WIDTH-1:0]  pipe_3_tdata;
+  reg [FULL_WIDTH-1:0]  pipe_3_product;
   reg                   pipe_3_tvalid = 'b0;
   wire                  pipe_3_tready;
   reg                   pipe_3_tlast;
   reg [TUSER_WIDTH-1:0] pipe_3_tuser;
+
+  reg [DATA_WIDTH-1:0]  pipe_4_tdata;
+  reg                   pipe_4_tvalid = 'b0;
+  wire                  pipe_4_tready;
+  reg                   pipe_4_tlast;
+  reg [TUSER_WIDTH-1:0] pipe_4_tuser;
 
   reg [0:0] current_pixel;
   reg [0:0] current_line;
 
   reg new_line = 'b0;
 
-  reg [DATA_WIDTH-1:0] multiplier_output;
+  reg [FULL_WIDTH-1:0]  product;
 
   // pipeline stage 0
   assign pipe_0_tready = pipe_1_tready | ~pipe_0_tvalid;
@@ -184,7 +193,7 @@ module colorgain
       end
 
       always_comb begin
-        multiplier_output[PIXEL_BIT_WIDTH-1:0] = shift_and_saturate(pipe_1_pixel_0 * pipe_1_pixel_0_gain);
+        product[0*PRODUCT_WIDTH +: PRODUCT_WIDTH] = pipe_1_pixel_0 * pipe_1_pixel_0_gain;
       end
 
     end else if (PIXEL_PER_CYCLE == 2) begin
@@ -264,8 +273,8 @@ module colorgain
       end
 
       always_comb begin
-        multiplier_output[PIXEL_BIT_WIDTH-1:0] = shift_and_saturate(pipe_1_pixel_0 * pipe_1_pixel_0_gain);
-        multiplier_output[2*PIXEL_BIT_WIDTH-1:PIXEL_BIT_WIDTH] = shift_and_saturate(pipe_1_pixel_1 * pipe_1_pixel_1_gain);
+        product[0*PRODUCT_WIDTH +: PRODUCT_WIDTH] = pipe_1_pixel_0 * pipe_1_pixel_0_gain;
+        product[1*PRODUCT_WIDTH +: PRODUCT_WIDTH] = pipe_1_pixel_1 * pipe_1_pixel_1_gain;
       end
 
     end else if (PIXEL_PER_CYCLE == 4) begin
@@ -351,22 +360,22 @@ module colorgain
       end
 
       always_comb begin
-        multiplier_output[PIXEL_BIT_WIDTH-1:0] = shift_and_saturate(pipe_1_pixel_0 * pipe_1_pixel_0_gain);
-        multiplier_output[2*PIXEL_BIT_WIDTH-1:1*PIXEL_BIT_WIDTH] = shift_and_saturate(pipe_1_pixel_1 * pipe_1_pixel_1_gain);
-        multiplier_output[3*PIXEL_BIT_WIDTH-1:2*PIXEL_BIT_WIDTH] = shift_and_saturate(pipe_1_pixel_2 * pipe_1_pixel_0_gain);
-        multiplier_output[4*PIXEL_BIT_WIDTH-1:3*PIXEL_BIT_WIDTH] = shift_and_saturate(pipe_1_pixel_3 * pipe_1_pixel_1_gain);
+        product[0*PRODUCT_WIDTH +: PRODUCT_WIDTH] = pipe_1_pixel_0 * pipe_1_pixel_0_gain;
+        product[1*PRODUCT_WIDTH +: PRODUCT_WIDTH] = pipe_1_pixel_1 * pipe_1_pixel_1_gain;
+        product[2*PRODUCT_WIDTH +: PRODUCT_WIDTH] = pipe_1_pixel_2 * pipe_1_pixel_0_gain;
+        product[3*PRODUCT_WIDTH +: PRODUCT_WIDTH] = pipe_1_pixel_3 * pipe_1_pixel_1_gain;
       end
 
     end
 
   endgenerate
 
-  // pipeline stage 1
+  // pipeline stage 2
   assign pipe_2_tready = pipe_3_tready | ~pipe_2_tvalid;
 
   always_ff @ (posedge clk) begin
     if (pipe_2_tready == 1'b1) begin
-      pipe_2_tdata   <= multiplier_output;
+      pipe_2_product <= product;
       pipe_2_tvalid  <= pipe_1_tvalid;
       pipe_2_tlast   <= pipe_1_tlast;
       pipe_2_tuser   <= pipe_1_tuser;
@@ -378,11 +387,11 @@ module colorgain
   end
 
   // pipeline stage 3
-  assign pipe_3_tready = m_axis_tready | ~pipe_3_tvalid;
+  assign pipe_3_tready = pipe_4_tready | ~pipe_3_tvalid;
 
   always_ff @ (posedge clk) begin
     if (pipe_3_tready == 1'b1) begin
-      pipe_3_tdata   <= pipe_2_tdata;
+      pipe_3_product <= pipe_2_product;
       pipe_3_tvalid  <= pipe_2_tvalid;
       pipe_3_tlast   <= pipe_2_tlast;
       pipe_3_tuser   <= pipe_2_tuser;
@@ -393,11 +402,29 @@ module colorgain
     end
   end
 
+  // pipeline stage 4
+  assign pipe_4_tready = m_axis_tready | ~pipe_4_tvalid;
+
+  always_ff @ (posedge clk) begin
+    if (pipe_4_tready == 1'b1) begin
+      for (int px = 0; px < PIXEL_PER_CYCLE; px += 1) begin
+        pipe_4_tdata[px*PIXEL_BIT_WIDTH +: PIXEL_BIT_WIDTH] <= shift_and_saturate(pipe_3_product[px*PRODUCT_WIDTH +: PRODUCT_WIDTH]);
+      end
+      pipe_4_tvalid  <= pipe_3_tvalid;
+      pipe_4_tlast   <= pipe_3_tlast;
+      pipe_4_tuser   <= pipe_3_tuser;
+    end
+
+    if (rstn == 1'b0) begin
+      pipe_4_tvalid   <= '0;
+    end
+  end
+
   // assign outputs
   assign s_axis_tready  = pipe_0_tready;
-  assign m_axis_tdata   = pipe_3_tdata;
-  assign m_axis_tvalid  = pipe_3_tvalid;
-  assign m_axis_tlast   = pipe_3_tlast;
-  assign m_axis_tuser   = pipe_3_tuser;
+  assign m_axis_tdata   = pipe_4_tdata;
+  assign m_axis_tvalid  = pipe_4_tvalid;
+  assign m_axis_tlast   = pipe_4_tlast;
+  assign m_axis_tuser   = pipe_4_tuser;
 
 endmodule
