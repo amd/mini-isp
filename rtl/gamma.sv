@@ -79,9 +79,9 @@ module gamma
   generate
     for (genvar pixel = 0; pixel < PIXEL_PER_CYCLE; pixel = pixel + 1) begin
 
-      assign gamma_r_s_axis_tdata[(pixel+1)*INPUT_COMPONENT_BIT_WIDTH-1:pixel*INPUT_COMPONENT_BIT_WIDTH] = s_axis_tdata[pixel*3*INPUT_COMPONENT_BIT_WIDTH+INPUT_COMPONENT_BIT_WIDTH-1:pixel*3*INPUT_COMPONENT_BIT_WIDTH];
+      assign gamma_g_s_axis_tdata[(pixel+1)*INPUT_COMPONENT_BIT_WIDTH-1:pixel*INPUT_COMPONENT_BIT_WIDTH] = s_axis_tdata[pixel*3*INPUT_COMPONENT_BIT_WIDTH+INPUT_COMPONENT_BIT_WIDTH-1:pixel*3*INPUT_COMPONENT_BIT_WIDTH];
       assign gamma_b_s_axis_tdata[(pixel+1)*INPUT_COMPONENT_BIT_WIDTH-1:pixel*INPUT_COMPONENT_BIT_WIDTH] = s_axis_tdata[pixel*3*INPUT_COMPONENT_BIT_WIDTH+2*INPUT_COMPONENT_BIT_WIDTH-1:pixel*3*INPUT_COMPONENT_BIT_WIDTH+INPUT_COMPONENT_BIT_WIDTH];
-      assign gamma_g_s_axis_tdata[(pixel+1)*INPUT_COMPONENT_BIT_WIDTH-1:pixel*INPUT_COMPONENT_BIT_WIDTH] = s_axis_tdata[pixel*3*INPUT_COMPONENT_BIT_WIDTH+3*INPUT_COMPONENT_BIT_WIDTH-1:pixel*3*INPUT_COMPONENT_BIT_WIDTH+2*INPUT_COMPONENT_BIT_WIDTH];
+      assign gamma_r_s_axis_tdata[(pixel+1)*INPUT_COMPONENT_BIT_WIDTH-1:pixel*INPUT_COMPONENT_BIT_WIDTH] = s_axis_tdata[pixel*3*INPUT_COMPONENT_BIT_WIDTH+3*INPUT_COMPONENT_BIT_WIDTH-1:pixel*3*INPUT_COMPONENT_BIT_WIDTH+2*INPUT_COMPONENT_BIT_WIDTH];
 
     end
   endgenerate
@@ -162,7 +162,7 @@ module gamma
   generate
   for (genvar pixel = 0; pixel < PIXEL_PER_CYCLE; pixel = pixel + 1) begin
 
-    assign pipe_0_tdata_wire[pixel*3*OUTPUT_COMPONENT_BIT_WIDTH+3*OUTPUT_COMPONENT_BIT_WIDTH-1:pixel*3*OUTPUT_COMPONENT_BIT_WIDTH]  = {gamma_g_m_axis_tdata[(pixel+1)*OUTPUT_COMPONENT_BIT_WIDTH-1:pixel*OUTPUT_COMPONENT_BIT_WIDTH], gamma_b_m_axis_tdata[(pixel+1)*OUTPUT_COMPONENT_BIT_WIDTH-1:pixel*OUTPUT_COMPONENT_BIT_WIDTH], gamma_r_m_axis_tdata[(pixel+1)*OUTPUT_COMPONENT_BIT_WIDTH-1:pixel*OUTPUT_COMPONENT_BIT_WIDTH]};
+    assign pipe_0_tdata_wire[pixel*3*OUTPUT_COMPONENT_BIT_WIDTH+3*OUTPUT_COMPONENT_BIT_WIDTH-1:pixel*3*OUTPUT_COMPONENT_BIT_WIDTH]  = {gamma_r_m_axis_tdata[(pixel+1)*OUTPUT_COMPONENT_BIT_WIDTH-1:pixel*OUTPUT_COMPONENT_BIT_WIDTH], gamma_b_m_axis_tdata[(pixel+1)*OUTPUT_COMPONENT_BIT_WIDTH-1:pixel*OUTPUT_COMPONENT_BIT_WIDTH], gamma_g_m_axis_tdata[(pixel+1)*OUTPUT_COMPONENT_BIT_WIDTH-1:pixel*OUTPUT_COMPONENT_BIT_WIDTH]};
 
   end
   endgenerate
