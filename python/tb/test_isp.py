@@ -7,6 +7,7 @@ import itertools
 import logging
 import random
 import tomllib
+from pathlib import Path
 
 import cocotb
 import cv2 as cv2
@@ -26,16 +27,20 @@ from cocotbext.axi import (
 )
 from mini_isp.camera import TUNING_FILE, Camera
 from mini_isp.config import ParamSet, get_param, get_rtl_path
+from mini_isp.decompand import Decompand
 from mini_isp.rtl import Rtl
 
 # Illuminant of the rendered scene [K]
 COLOR_TEMPERATURE = 6504
 
+# Decompand table of the default parameters: 12 bit to 24 bit
+DECOMPAND_LUT_FILE = get_rtl_path() / "decompand_12x24.mem"
+
 toplevel = "isp"
 sources = [
     get_rtl_path() / "axi_lite_register.sv",
     get_rtl_path() / "skidbuffer.sv",
-    get_rtl_path() / "decompanding.sv",
+    get_rtl_path() / "decompand.sv",
     get_rtl_path() / "colorgain.sv",
     get_rtl_path() / "simple_dual_ported_ram.sv",
     get_rtl_path() / "linebuffer.sv",
@@ -146,14 +151,31 @@ async def test_isp(dut):
         case _:
             code = cv2.COLOR_BayerRGGB2BGR
 
+    pixel_bit_width = int(dut.PIXEL_BIT_WIDTH.value)
+    decompand = int(dut.DECOMPAND_ENABLE.value)
+    linear_bit_width = pixel_bit_width
+    if decompand:
+        linear_bit_width = int(dut.DECOMPAND_PIXEL_BIT_WIDTH.value)
+
     cam = Camera(
         width=128,
         height=128,
-        bitwidth=int(dut.PIXEL_BIT_WIDTH.value),
+        bitwidth=linear_bit_width,
         color_temperature=COLOR_TEMPERATURE,
         code=code,
     )
     cfa = cam.reference()
+
+    if linear_bit_width > 12:
+        entries = [int(e, 16) for e in DECOMPAND_LUT_FILE.read_text().split()]
+        linear = Decompand.decode(
+            np.arange(2**12),
+            entries,
+            int(dut.DECOMPAND_BIN_SHIFT.value),
+            linear_bit_width,
+        )
+        companded = np.searchsorted(linear, cfa, side="right") - 1
+        cfa = companded if decompand else linear[companded]
 
     for img in range(0, 1):
         h = cfa.shape[0]
@@ -166,7 +188,7 @@ async def test_isp(dut):
                 pack_buffer(
                     cfa[y, :].astype(np.uint32),
                     int(dut.PIXEL_PER_CYCLE.value),
-                    int(dut.PIXEL_BIT_WIDTH.value),
+                    pixel_bit_width,
                 ),
                 tuser=tuser,
             )
@@ -205,62 +227,69 @@ async def test_isp(dut):
 
 @pytest.mark.synth
 def test_isp_synth(paramset: ParamSet):
+    params: list[tuple[str, list[str | int]]] = [
+        get_param("CFA_ORIENTATION", ParamSet.SIMFAST),
+        get_param("MAX_RESOLUTION", paramset),
+        get_param("PIXEL_PER_CYCLE", paramset),
+        ("GAMMA_LUT_FILE", [str(get_rtl_path() / "lut.mem")]),
+    ]
+
+    rtl = Rtl(
+        toplevel,
+        sources,
+        dict(params + [get_param("PIXEL_BIT_WIDTH", ParamSet.DEFAULT)]),
+    )
+    results = rtl.synthesize_all(family="xc7")
+
     rtl = Rtl(
         toplevel,
         sources,
         dict(
-            [
-                get_param("CFA_ORIENTATION", ParamSet.SIMFAST),
-                get_param("MAX_RESOLUTION", paramset),
-                get_param("PIXEL_PER_CYCLE", paramset),
-                get_param("PIXEL_BIT_WIDTH", ParamSet.DEFAULT),
-                (
-                    "DECOMPANDING_XLUT_FILE",
-                    [str(get_rtl_path() / "decompanding_xlut.mem")],
-                ),
-                (
-                    "DECOMPANDING_YLUT_FILE",
-                    [str(get_rtl_path() / "decompanding_ylut_12_bit.mem")],
-                ),
-                (
-                    "DECOMPANDING_FLUT_FILE",
-                    [str(get_rtl_path() / "decompanding_flut_12_bit.mem")],
-                ),
-                ("GAMMA_LUT_FILE", [str(get_rtl_path() / "lut.mem")]),
+            params
+            + [
+                ("PIXEL_BIT_WIDTH", [12]),
+                ("DECOMPAND_ENABLE", [1]),
+                ("DECOMPAND_LUT_FILE", [str(DECOMPAND_LUT_FILE)]),
             ]
         ),
     )
+    results |= rtl.synthesize_all(family="xc7")
 
-    rtl.export_markdown_report("ISP", rtl.synthesize_all(family="xc7"))
+    rtl.export_markdown_report("ISP", results)
 
 
 @pytest.mark.sim
 def test_isp_sim(paramset: ParamSet):
-    rtl = Rtl(
-        toplevel,
-        sources,
-        dict(
-            [
-                # get_param("CFA_ORIENTATION", ParamSet.SIMFAST),
-                ("CFA_ORIENTATION", [3]),
-                get_param("MAX_RESOLUTION", paramset),
-                get_param("PIXEL_PER_CYCLE", paramset),
-                ("PIXEL_BIT_WIDTH", [12]),
-                (
-                    "DECOMPANDING_XLUT_FILE",
-                    ['"' + str(get_rtl_path() / "decompanding_xlut.mem") + '"'],
-                ),
-                (
-                    "DECOMPANDING_YLUT_FILE",
-                    ['"' + str(get_rtl_path() / "decompanding_ylut_12_bit.mem") + '"'],
-                ),
-                (
-                    "DECOMPANDING_FLUT_FILE",
-                    ['"' + str(get_rtl_path() / "decompanding_flut_12_bit.mem") + '"'],
-                ),
-                ("GAMMA_LUT_FILE", ['"' + str(get_rtl_path() / "lut.mem") + '"']),
-            ]
-        ),
-    )
+    pictures = []
+    # without decompand, with it, and with the decompanded frame as input
+    for pixel_bit_width, decompand_enable in [(12, 0), (12, 1), (24, 0)]:
+        rtl = Rtl(
+            toplevel,
+            sources,
+            dict(
+                [
+                    # get_param("CFA_ORIENTATION", ParamSet.SIMFAST),
+                    ("CFA_ORIENTATION", [3]),
+                    get_param("MAX_RESOLUTION", paramset),
+                    get_param("PIXEL_PER_CYCLE", paramset),
+                    ("PIXEL_BIT_WIDTH", [pixel_bit_width]),
+                    ("DECOMPAND_ENABLE", [decompand_enable]),
+                    (
+                        "DECOMPAND_LUT_FILE",
+                        ['"' + str(DECOMPAND_LUT_FILE) + '"'],
+                    ),
+                    ("GAMMA_LUT_FILE", ['"' + str(get_rtl_path() / "lut.mem") + '"']),
+                ]
+            ),
+        )
 
-    rtl.simulate_all("tb.test_isp, ", waves=False)
+        rtl.simulate_all("tb.test_isp, ", waves=False)
+
+        pictures.append(
+            [
+                cv2.imread(str(Path(rtl.get_build_dir(params)) / "full_isp_0.png"))
+                for params in rtl.get_all_param_combinations()
+            ]
+        )
+
+    np.testing.assert_array_equal(pictures[1], pictures[2])

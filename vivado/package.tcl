@@ -42,13 +42,8 @@ set SOURCES_LIST {
     ./rtl/simple_dual_ported_ram.sv
     ./rtl/colorgain.sv
     ./rtl/blc.sv
-    ./rtl/decompanding_xlut.mem
-    ./rtl/decompanding_xlut_short.mem
-    ./rtl/decompanding_ylut_12_bit.mem
-    ./rtl/decompanding_flut.mem
-    ./rtl/decompanding_flut_12_bit.mem
-    ./rtl/decompanding_flut_short.mem
-    ./rtl/decompanding.sv
+    ./rtl/decompand_12x24.mem
+    ./rtl/decompand.sv
     ./rtl/skidbuffer.sv
 }
 
@@ -148,25 +143,39 @@ set_property value 4096 [ipx::get_hdl_parameters MAX_RESOLUTION -of_objects [ipx
 set_property value_validation_type list [ipx::get_user_parameters MAX_RESOLUTION -of_objects [ipx::current_core]]
 set_property value_validation_list {1024 2048 4096} [ipx::get_user_parameters MAX_RESOLUTION -of_objects [ipx::current_core]]
 
-# DECOMPANDING_XLUT_FILE (hidden)
-set_property value decompanding_xlut.mem [ipx::get_user_parameters DECOMPANDING_XLUT_FILE -of_objects [ipx::current_core]]
-set_property value decompanding_xlut.mem [ipx::get_hdl_parameters DECOMPANDING_XLUT_FILE -of_objects [ipx::current_core]]
-set_property enablement_value false [ipx::get_user_parameters DECOMPANDING_XLUT_FILE -of_objects [ipx::current_core]]
+# DECOMPAND_ENABLE
+ipgui::add_param -name {DECOMPAND_ENABLE} -component [ipx::current_core] -display_name {Decompand} -show_label {true} -show_range {true} -widget {comboBox}
+set_property tooltip {Expand companded pixels of an HDR sensor before the black level correction} [ipgui::get_guiparamspec -name "DECOMPAND_ENABLE" -component [ipx::current_core] ]
+set_property value 0 [ipx::get_user_parameters DECOMPAND_ENABLE -of_objects [ipx::current_core]]
+set_property value 0 [ipx::get_hdl_parameters DECOMPAND_ENABLE -of_objects [ipx::current_core]]
+set_property value_validation_type pairs [ipx::get_user_parameters DECOMPAND_ENABLE -of_objects [ipx::current_core]]
+set_property value_validation_pairs {Disabled 0 Enabled 1} [ipx::get_user_parameters DECOMPAND_ENABLE -of_objects [ipx::current_core]]
 
-# DECOMPANDING_YLUT_FILE (hidden)
-set_property value decompanding_ylut_12_bit.mem [ipx::get_user_parameters DECOMPANDING_YLUT_FILE -of_objects [ipx::current_core]]
-set_property value decompanding_ylut_12_bit.mem [ipx::get_hdl_parameters DECOMPANDING_YLUT_FILE -of_objects [ipx::current_core]]
-set_property enablement_value false [ipx::get_user_parameters DECOMPANDING_YLUT_FILE -of_objects [ipx::current_core]]
+# DECOMPAND_LUT_FILE
+# The hidden parameters DECOMPAND_PIXEL_BIT_WIDTH, DECOMPAND_BIN_SHIFT and
+# DECOMPAND_TOP_WIDTH below belong to the tables of this list.
+ipgui::add_param -name {DECOMPAND_LUT_FILE} -component [ipx::current_core] -display_name {Decompand Curve} -show_label {true} -show_range {true} -widget {comboBox}
+set_property tooltip {Decompand table. Needs 12 bit input pixels, the following stages process 24 bit} [ipgui::get_guiparamspec -name "DECOMPAND_LUT_FILE" -component [ipx::current_core] ]
+set_property value decompand_12x24.mem [ipx::get_user_parameters DECOMPAND_LUT_FILE -of_objects [ipx::current_core]]
+set_property value decompand_12x24.mem [ipx::get_hdl_parameters DECOMPAND_LUT_FILE -of_objects [ipx::current_core]]
+set_property value_validation_type pairs [ipx::get_user_parameters DECOMPAND_LUT_FILE -of_objects [ipx::current_core]]
+set_property value_validation_pairs {12-to-24-bit decompand_12x24.mem} [ipx::get_user_parameters DECOMPAND_LUT_FILE -of_objects [ipx::current_core]]
+set_property enablement_tcl_expr {$DECOMPAND_ENABLE == 1} [ipx::get_user_parameters DECOMPAND_LUT_FILE -of_objects [ipx::current_core]]
 
-# DECOMPANDING_FLUT_FILE (hidden)
-set_property value decompanding_flut_12_bit.mem [ipx::get_user_parameters DECOMPANDING_FLUT_FILE -of_objects [ipx::current_core]]
-set_property value decompanding_flut_12_bit.mem [ipx::get_hdl_parameters DECOMPANDING_FLUT_FILE -of_objects [ipx::current_core]]
-set_property enablement_value false [ipx::get_user_parameters DECOMPANDING_FLUT_FILE -of_objects [ipx::current_core]]
+# DECOMPAND_PIXEL_BIT_WIDTH (hidden)
+set_property value 24 [ipx::get_user_parameters DECOMPAND_PIXEL_BIT_WIDTH -of_objects [ipx::current_core]]
+set_property value 24 [ipx::get_hdl_parameters DECOMPAND_PIXEL_BIT_WIDTH -of_objects [ipx::current_core]]
+set_property enablement_value false [ipx::get_user_parameters DECOMPAND_PIXEL_BIT_WIDTH -of_objects [ipx::current_core]]
 
-# DECOMPANDING_NUM_KNEE_POINTS (hidden)
-set_property value 16 [ipx::get_user_parameters DECOMPANDING_NUM_KNEE_POINTS -of_objects [ipx::current_core]]
-set_property value 16 [ipx::get_hdl_parameters DECOMPANDING_NUM_KNEE_POINTS -of_objects [ipx::current_core]]
-set_property enablement_value false [ipx::get_user_parameters DECOMPANDING_NUM_KNEE_POINTS -of_objects [ipx::current_core]]
+# DECOMPAND_BIN_SHIFT (hidden)
+set_property value 7 [ipx::get_user_parameters DECOMPAND_BIN_SHIFT -of_objects [ipx::current_core]]
+set_property value 7 [ipx::get_hdl_parameters DECOMPAND_BIN_SHIFT -of_objects [ipx::current_core]]
+set_property enablement_value false [ipx::get_user_parameters DECOMPAND_BIN_SHIFT -of_objects [ipx::current_core]]
+
+# DECOMPAND_TOP_WIDTH (hidden)
+set_property value 3 [ipx::get_user_parameters DECOMPAND_TOP_WIDTH -of_objects [ipx::current_core]]
+set_property value 3 [ipx::get_hdl_parameters DECOMPAND_TOP_WIDTH -of_objects [ipx::current_core]]
+set_property enablement_value false [ipx::get_user_parameters DECOMPAND_TOP_WIDTH -of_objects [ipx::current_core]]
 
 # GAMMA_LUT_FILE (hidden)
 set_property value lut.mem [ipx::get_user_parameters GAMMA_LUT_FILE -of_objects [ipx::current_core]]
@@ -222,6 +231,8 @@ ipx::update_dependency [ipx::get_user_parameters MAX_RESOLUTION -of_objects [ipx
 ipx::update_dependency [ipx::get_user_parameters PIXEL_PER_CYCLE -of_objects [ipx::current_core]]
 ipx::update_dependency [ipx::get_user_parameters PIXEL_BIT_WIDTH -of_objects [ipx::current_core]]
 ipx::update_dependency [ipx::get_user_parameters COMPONENT_BIT_WIDTH -of_objects [ipx::current_core]]
+ipx::update_dependency [ipx::get_user_parameters DECOMPAND_ENABLE -of_objects [ipx::current_core]]
+ipx::update_dependency [ipx::get_user_parameters DECOMPAND_LUT_FILE -of_objects [ipx::current_core]]
 ipx::update_dependency [ipx::get_user_parameters S_AXI_DATA_WIDTH -of_objects [ipx::current_core]]
 ipx::update_dependency [ipx::get_user_parameters S_AXI_ADDR_WIDTH -of_objects [ipx::current_core]]
 ipx::update_dependency [ipx::get_user_parameters S_AXI_WSTRB_WIDTH -of_objects [ipx::current_core]]
@@ -236,6 +247,8 @@ ipgui::add_group -name {input} -component [ipx::current_core] -parent [ipgui::ge
 ipgui::add_static_text -name {input_text} -component [ipx::current_core] -parent [ipgui::get_groupspec -name "input" -component [ipx::current_core] ] -text {Please select the raw data input configuration.}
 ipgui::move_param -component [ipx::current_core] -order 1 [ipgui::get_guiparamspec -name "PIXEL_BIT_WIDTH" -component [ipx::current_core]] -parent [ipgui::get_groupspec -name "input" -component [ipx::current_core]]
 ipgui::move_param -component [ipx::current_core] -order 2 [ipgui::get_guiparamspec -name "CFA_ORIENTATION" -component [ipx::current_core]] -parent [ipgui::get_groupspec -name "input" -component [ipx::current_core]]
+ipgui::move_param -component [ipx::current_core] -order 3 [ipgui::get_guiparamspec -name "DECOMPAND_ENABLE" -component [ipx::current_core]] -parent [ipgui::get_groupspec -name "input" -component [ipx::current_core]]
+ipgui::move_param -component [ipx::current_core] -order 4 [ipgui::get_guiparamspec -name "DECOMPAND_LUT_FILE" -component [ipx::current_core]] -parent [ipgui::get_groupspec -name "input" -component [ipx::current_core]]
 
 ipgui::add_group -name {performance} -component [ipx::current_core] -parent [ipgui::get_pagespec -name "Page 0" -component [ipx::current_core] ] -display_name {Performance}
 ipgui::add_static_text -name {performance_text} -component [ipx::current_core] -parent [ipgui::get_groupspec -name "performance" -component [ipx::current_core] ] -text {Performance parameters such as pixel per cycle and horizontal resolution.}

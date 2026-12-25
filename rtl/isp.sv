@@ -23,10 +23,13 @@ module isp
     parameter S_AXIS_DATA_WIDTH                   = 8*$rtoi($floor((PIXEL_PER_CYCLE * PIXEL_BIT_WIDTH + 7)/8)),
     parameter M_AXIS_DATA_WIDTH                   = 8*$rtoi($floor((PIXEL_PER_CYCLE * 3 * COMPONENT_BIT_WIDTH + 7)/8)),
     parameter TUSER_WIDTH                         = 1,
-    parameter DECOMPANDING_XLUT_FILE              = "../../rtl/decompanding_xlut.mem",
-    parameter DECOMPANDING_YLUT_FILE              = "../../rtl/decompanding_ylut_12_bit.mem",
-    parameter DECOMPANDING_FLUT_FILE              = "../../rtl/decompanding_flut_12_bit.mem",
-    parameter DECOMPANDING_NUM_KNEE_POINTS        = 16,
+    // Decompanding of the input pixels. 0: not included, 1: included
+    parameter DECOMPAND_ENABLE                    = 0,
+    // Pixel bit width behind the decompanding
+    parameter DECOMPAND_PIXEL_BIT_WIDTH           = 24,
+    parameter DECOMPAND_BIN_SHIFT                 = 7,
+    parameter DECOMPAND_TOP_WIDTH                 = 3,
+    parameter DECOMPAND_LUT_FILE                  = "../../rtl/decompand_12x24.mem",
     parameter GAMMA_LUT_FILE                      = "../../rtl/lut.mem"
   )
   (
@@ -131,7 +134,56 @@ module isp
     .ccm_b_b                      (reg_ccm_b_b)
   );
 
-  localparam BLC_PIXEL_BIT_WIDTH          = PIXEL_BIT_WIDTH;
+  // all blocks behind the decompanding process its output bit width
+  localparam LINEAR_PIXEL_BIT_WIDTH       = (DECOMPAND_ENABLE != 0) ? DECOMPAND_PIXEL_BIT_WIDTH : PIXEL_BIT_WIDTH;
+  localparam DECOMPAND_DATA_WIDTH         = 8*$rtoi($floor((PIXEL_PER_CYCLE * LINEAR_PIXEL_BIT_WIDTH + 7)/8));
+
+  wire [DECOMPAND_DATA_WIDTH-1:0]         decompand_tdata;
+  wire                                    decompand_tvalid;
+  wire                                    decompand_tready;
+  wire                                    decompand_tlast;
+  wire [TUSER_WIDTH-1:0]                  decompand_tuser;
+
+  generate
+    if (DECOMPAND_ENABLE != 0) begin
+
+      decompand #(
+        .PIXEL_PER_CYCLE                  (PIXEL_PER_CYCLE),
+        .PIXEL_BIT_WIDTH_IN               (PIXEL_BIT_WIDTH),
+        .PIXEL_BIT_WIDTH_OUT              (DECOMPAND_PIXEL_BIT_WIDTH),
+        .BIN_SHIFT                        (DECOMPAND_BIN_SHIFT),
+        .TOP_WIDTH                        (DECOMPAND_TOP_WIDTH),
+        .LUT_FILE                         (DECOMPAND_LUT_FILE)
+      ) decompand_inst
+      (
+        .clk                              (clk),
+        .rstn                             (rstn),
+
+        .s_axis_tdata                     (s_axis_tdata),
+        .s_axis_tvalid                    (s_axis_tvalid),
+        .s_axis_tready                    (s_axis_tready),
+        .s_axis_tlast                     (s_axis_tlast),
+        .s_axis_tuser                     (s_axis_tuser),
+
+        .m_axis_tdata                     (decompand_tdata),
+        .m_axis_tvalid                    (decompand_tvalid),
+        .m_axis_tready                    (decompand_tready),
+        .m_axis_tlast                     (decompand_tlast),
+        .m_axis_tuser                     (decompand_tuser)
+      );
+
+    end else begin
+
+      assign decompand_tdata              = s_axis_tdata;
+      assign decompand_tvalid             = s_axis_tvalid;
+      assign s_axis_tready                = decompand_tready;
+      assign decompand_tlast              = s_axis_tlast;
+      assign decompand_tuser              = s_axis_tuser;
+
+    end
+  endgenerate
+
+  localparam BLC_PIXEL_BIT_WIDTH          = LINEAR_PIXEL_BIT_WIDTH;
   localparam BLC_DATA_WIDTH               = 8*$rtoi($floor((PIXEL_PER_CYCLE * BLC_PIXEL_BIT_WIDTH + 7)/8));
 
   wire [BLC_DATA_WIDTH-1:0]               blc_tdata;
@@ -150,11 +202,11 @@ module isp
 
     .black_level                          (reg_black_level),
 
-    .s_axis_tdata                         (s_axis_tdata),
-    .s_axis_tvalid                        (s_axis_tvalid),
-    .s_axis_tready                        (s_axis_tready),
-    .s_axis_tlast                         (s_axis_tlast),
-    .s_axis_tuser                         (s_axis_tuser),
+    .s_axis_tdata                         (decompand_tdata),
+    .s_axis_tvalid                        (decompand_tvalid),
+    .s_axis_tready                        (decompand_tready),
+    .s_axis_tlast                         (decompand_tlast),
+    .s_axis_tuser                         (decompand_tuser),
 
     .m_axis_tdata                         (blc_tdata),
     .m_axis_tvalid                        (blc_tvalid),
@@ -305,20 +357,33 @@ module isp
     .m_axis_tuser                         (ccm_tuser)
   );
 
-  wire [CCM_M_AXIS_DATA_BIT_WIDTH-1:0]    skidbuffer2_tdata;
+  localparam GAMMA_INPUT_PIXEL_BIT_WIDTH  = (CCM_COMPONENT_BIT_WIDTH > 12) ? 12 : CCM_COMPONENT_BIT_WIDTH;
+  localparam GAMMA_OUTPUT_PIXEL_BIT_WIDTH = COMPONENT_BIT_WIDTH;
+  localparam GAMMA_S_AXIS_DATA_BIT_WIDTH  = 8*$rtoi($floor((PIXEL_PER_CYCLE * 3 * GAMMA_INPUT_PIXEL_BIT_WIDTH + 7)/8));
+  localparam GAMMA_M_AXIS_DATA_BIT_WIDTH  = 8*$rtoi($floor((PIXEL_PER_CYCLE * 3 * GAMMA_OUTPUT_PIXEL_BIT_WIDTH + 7)/8));
+
+  wire [GAMMA_S_AXIS_DATA_BIT_WIDTH-1:0]  ccm_upper_tdata;
+
+  generate
+    for (genvar component = 0; component < 3 * PIXEL_PER_CYCLE; component = component + 1) begin
+      assign ccm_upper_tdata[component*GAMMA_INPUT_PIXEL_BIT_WIDTH +: GAMMA_INPUT_PIXEL_BIT_WIDTH] = ccm_tdata[(component+1)*CCM_COMPONENT_BIT_WIDTH-1 -: GAMMA_INPUT_PIXEL_BIT_WIDTH];
+    end
+  endgenerate
+
+  wire [GAMMA_S_AXIS_DATA_BIT_WIDTH-1:0]  skidbuffer2_tdata;
   wire                                    skidbuffer2_tvalid;
   wire                                    skidbuffer2_tready;
   wire                                    skidbuffer2_tlast;
   wire [TUSER_WIDTH-1:0]                  skidbuffer2_tuser;
 
   skidbuffer #(
-    .DATA_WIDTH                           (CCM_M_AXIS_DATA_BIT_WIDTH)
+    .DATA_WIDTH                           (GAMMA_S_AXIS_DATA_BIT_WIDTH)
   ) skidbuffer2_inst
   (
     .clk                                   (clk),
     .rstn                                  (rstn),
 
-    .s_axis_tdata                          (ccm_tdata),
+    .s_axis_tdata                          (ccm_upper_tdata),
     .s_axis_tvalid                         (ccm_tvalid),
     .s_axis_tready                         (ccm_tready),
     .s_axis_tlast                          (ccm_tlast),
@@ -330,11 +395,6 @@ module isp
     .m_axis_tlast                          (skidbuffer2_tlast),
     .m_axis_tuser                          (skidbuffer2_tuser)
   );
-
-  localparam GAMMA_INPUT_PIXEL_BIT_WIDTH  = CCM_COMPONENT_BIT_WIDTH;
-  localparam GAMMA_OUTPUT_PIXEL_BIT_WIDTH = COMPONENT_BIT_WIDTH;
-  localparam GAMMA_S_AXIS_DATA_BIT_WIDTH  = 8*$rtoi($floor((PIXEL_PER_CYCLE * 3 * GAMMA_INPUT_PIXEL_BIT_WIDTH + 7)/8));
-  localparam GAMMA_M_AXIS_DATA_BIT_WIDTH  = 8*$rtoi($floor((PIXEL_PER_CYCLE * 3 * GAMMA_OUTPUT_PIXEL_BIT_WIDTH + 7)/8));
 
   wire [GAMMA_M_AXIS_DATA_BIT_WIDTH-1:0]  gamma_tdata;
   wire                                    gamma_tvalid;

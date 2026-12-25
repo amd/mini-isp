@@ -61,15 +61,30 @@ The Mini-ISP philosophy is summarized as follows:
 
 The Mini-ISP core processes raw Bayer CFA data from an image sensor and produces RGB output. The processing pipeline consists of the following stages, connected in series with AXI4-Stream handshaking:
 
-1. **Black Level Correction (BLC)** — Subtracts a configurable black level offset from the raw sensor data.
-2. **Color Gain** — Applies per-channel multiplicative gains for white balance correction in the Bayer domain.
-3. **Demosaic** — Interpolates missing color components using Malvar-He-Cutler ([MalvarHeCutler 2004](https://stanford.edu/class/ee367/reading/Demosaicing_ICASSP04.pdf)).
-4. **Color Correction Matrix (CCM)** — Applies a 3×3 matrix multiplication to correct color response.
-5. **Gamma LUT** — Performs gamma encoding using a lookup table.
+1. **Decompand** — Expands the companded pixels of an HDR sensor to linear values using a lookup table.
+2. **Black Level Correction (BLC)** — Subtracts a configurable black level offset from the raw sensor data.
+3. **Color Gain** — Applies per-channel multiplicative gains for white balance correction in the Bayer domain.
+4. **Demosaic** — Interpolates missing color components using Malvar-He-Cutler ([MalvarHeCutler 2004](https://stanford.edu/class/ee367/reading/Demosaicing_ICASSP04.pdf)).
+5. **Color Correction Matrix (CCM)** — Applies a 3×3 matrix multiplication to correct color response.
+6. **Gamma LUT** — Performs gamma encoding using a lookup table.
 
 Skid buffers are inserted between pipeline stages to decouple backpressure and improve timing closure. An AXI4-Lite register interface provides runtime access to all configuration parameters.
 
 ## Sub-Core Details
+
+### Decompand
+
+The decompand sub-core expands the companded pixels of an HDR sensor to linear values. It is included with `DECOMPAND_ENABLE`. All following stages then process `DECOMPAND_PIXEL_BIT_WIDTH` bits per pixel, and the black level is subtracted from the decompanded pixels.
+
+The upper bits of a pixel select a table entry, which covers 2^`BIN_SHIFT` consecutive pixel values. An entry holds a shift and the upper bits of a mantissa, and the lower bits of the pixel complete the mantissa:
+
+$$
+out = \{entry_{mantissa},\ pixel_{BIN\_SHIFT-1:0}\} \ll entry_{shift}
+$$
+
+The shift code 31 saturates the output. A curve with power-of-two gains and knee points on a grid of 2^`BIN_SHIFT` pixel values is decompanded exactly by a small table. Any other curve is approximated, more closely with a smaller `BIN_SHIFT`.
+
+For resource utilization of this module, please refer to the [Decompand Synthesis Report](./reports/decompand_synthesis_report.md).
 
 ### Blacklevel Correction
 
@@ -303,6 +318,11 @@ Mini-ISP is configured through Verilog parameters at synthesis time. The followi
 | PIXEL_PER_CYCLE | 1, 2, 4 | 4 | Number of pixels processed per clock cycle |
 | PIXEL_BIT_WIDTH | 8–24 | 12 | Input raw pixel bit width |
 | COMPONENT_BIT_WIDTH | 8, 10, 12, 14 | 8 | Output RGB component bit width |
+| DECOMPAND_ENABLE | 0, 1 | 0 | Include the decompanding of the input pixels |
+| DECOMPAND_PIXEL_BIT_WIDTH | up to 24 | 24 | Pixel bit width behind the decompanding |
+| DECOMPAND_BIN_SHIFT | 0 to PIXEL_BIT_WIDTH - 1 | 7 | A table entry covers 2^BIN_SHIFT pixel values |
+| DECOMPAND_TOP_WIDTH | 1 or more | 3 | Mantissa bits in a table entry |
+| DECOMPAND_LUT_FILE | file name | decompand_12x24.mem | Decompanding table |
 
 When using the Vivado IP integrator, these parameters are exposed through the IP customization GUI.
 
