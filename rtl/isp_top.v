@@ -23,10 +23,13 @@ module isp_top #(
     parameter S_AXIS_DATA_WIDTH                   = 48,
     parameter M_AXIS_DATA_WIDTH                   = 96,
     parameter TUSER_WIDTH                         = 1,
-    parameter DECOMPANDING_XLUT_FILE              = "decompanding_xlut.mem",
-    parameter DECOMPANDING_YLUT_FILE              = "decompanding_ylut_12_bit.mem",
-    parameter DECOMPANDING_FLUT_FILE              = "decompanding_flut_12_bit.mem",
-    parameter DECOMPANDING_NUM_KNEE_POINTS        = 16,
+    // Decompanding of the input pixels. 0: not included, 1: included
+    parameter DECOMPAND_ENABLE                    = 0,
+    // Pixel bit width behind the decompanding
+    parameter DECOMPAND_PIXEL_BIT_WIDTH           = 24,
+    parameter DECOMPAND_BIN_SHIFT                 = 7,
+    parameter DECOMPAND_TOP_WIDTH                 = 3,
+    parameter DECOMPAND_LUT_FILE                  = "decompand_12x24.mem",
     parameter GAMMA_LUT_FILE                      = "lut.mem"
   )
   (
@@ -78,10 +81,11 @@ module isp_top #(
       .S_AXI_BRESP_WIDTH              (S_AXI_BRESP_WIDTH),
       .S_AXIS_DATA_WIDTH              (S_AXIS_DATA_WIDTH),
       .M_AXIS_DATA_WIDTH              (M_AXIS_DATA_WIDTH),
-      .DECOMPANDING_XLUT_FILE         (DECOMPANDING_XLUT_FILE),
-      .DECOMPANDING_YLUT_FILE         (DECOMPANDING_YLUT_FILE),
-      .DECOMPANDING_FLUT_FILE         (DECOMPANDING_FLUT_FILE),
-      .DECOMPANDING_NUM_KNEE_POINTS   (DECOMPANDING_NUM_KNEE_POINTS),
+      .DECOMPAND_ENABLE               (DECOMPAND_ENABLE),
+      .DECOMPAND_PIXEL_BIT_WIDTH      (DECOMPAND_PIXEL_BIT_WIDTH),
+      .DECOMPAND_BIN_SHIFT            (DECOMPAND_BIN_SHIFT),
+      .DECOMPAND_TOP_WIDTH            (DECOMPAND_TOP_WIDTH),
+      .DECOMPAND_LUT_FILE             (DECOMPAND_LUT_FILE),
       .GAMMA_LUT_FILE                 (GAMMA_LUT_FILE)
   ) isp_int (
     .clk                      (aclk),

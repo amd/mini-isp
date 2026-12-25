@@ -1,5 +1,5 @@
-# SPDX-FileCopyrightText: Copyright (c) 2025 Advanced Micro Devices, Inc. All rights reserved.
-# SPDX-FileCopyrightText: Copyright (c) 2025 Timor Knudsen (AMD)
+# SPDX-FileCopyrightText: Copyright (c) 2025-26 Advanced Micro Devices, Inc. All rights reserved.
+# SPDX-FileCopyrightText: Copyright (c) 2025-26 Timor Knudsen (AMD)
 
 # SPDX-License-Identifier: MIT
 
@@ -147,6 +147,19 @@ class Rtl:
 
         return self._aggregate_resource_utilization(cell_stats)
 
+    def get_build_dir(self, params: dict[str, str | int] = {}) -> str:
+        """
+        Get the simulation build folder of a parameter combination
+        """
+        return (
+            "build/sim/"
+            + self.get_toplevel()
+            + "/"
+            + "_".join(
+                [f"{k}={v}" for k, v in params.items() if k.endswith("_FILE") is False]
+            )
+        )
+
     def synthesize_all(self, family: str = "xc7") -> dict[str, dict[str, int]]:
         """
         Synthesize all parameter combinations using Yosys
@@ -172,12 +185,7 @@ class Rtl:
         runner = Verilator()
 
         runner.build(
-            build_dir="build/sim/"
-            + self.get_toplevel()
-            + "/"
-            + "_".join(
-                [f"{k}={v}" for k, v in params.items() if k.endswith("_FILE") is False]
-            ),
+            build_dir=self.get_build_dir(params),
             sources=self.get_sources(),
             hdl_toplevel=self.get_toplevel(),
             parameters=params,
