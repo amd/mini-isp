@@ -91,7 +91,7 @@ async def test_skidbuffer_basic(dut):
     for y in range(0, h):
         frame = AxiStreamFrame(
             pack_buffer(
-                cfa[y, :].astype(np.uint16), 1, dut.DATA_WIDTH.value.to_unsinged()
+                cfa[y, :].astype(np.uint16), 1, dut.DATA_WIDTH.value.to_unsigned()
             ),
             tuser=tuser,
         )
@@ -102,7 +102,7 @@ async def test_skidbuffer_basic(dut):
     result = np.zeros((h, w), dtype=np.uint16)
     for y in range(0, h):
         frame = await tb.axis_sink.recv()
-        result[y, :] = unpack_buffer(frame.tdata, 1, dut.DATA_WIDTH.value.to_unsinged())
+        result[y, :] = unpack_buffer(frame.tdata, 1, dut.DATA_WIDTH.value.to_unsigned())
 
     # TODO: implement real skidbuffer tests
 
