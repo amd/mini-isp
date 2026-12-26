@@ -1,5 +1,5 @@
-# SPDX-FileCopyrightText: Copyright (c) 2025 Advanced Micro Devices, Inc. All rights reserved.
-# SPDX-FileCopyrightText: Copyright (c) 2025 Timor Knudsen (AMD)
+# SPDX-FileCopyrightText: Copyright (c) 2025-26 Advanced Micro Devices, Inc. All rights reserved.
+# SPDX-FileCopyrightText: Copyright (c) 2025-26 Timor Knudsen (AMD)
 
 # SPDX-License-Identifier: MIT
 
@@ -12,11 +12,6 @@ on:
         description: 'Release tag for this image'
         required: true
         default: 'latest'
-        type: string
-      verible_version:
-        description: 'Verible Version'
-        required: true
-        default: 'v0.0-4051-g9fdb4057'
         type: string
 
 permissions:
@@ -56,8 +51,6 @@ jobs:
           push: true
           context: .
           file: ./docker/Dockerfile
-          build-args: |
-            VERIBLE_VERSION=${{ inputs.verible_version }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
           tags: |
