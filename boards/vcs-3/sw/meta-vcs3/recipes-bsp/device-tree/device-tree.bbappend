@@ -6,4 +6,4 @@
 FILESEXTRAPATHS:prepend := "${THISDIR}/files:"
 
 EXTRA_DT_INCLUDE_FILES:append:linux = " vcs3-extra.dtsi"
-EXTRA_DT_INCLUDE_FILES:append::linux-gnueabi = " vcs3-extra.dtsi"
+EXTRA_DT_INCLUDE_FILES:append:linux-gnueabi = " vcs3-extra.dtsi"

@@ -14,7 +14,7 @@ SRC_URI = " \
     file://vcs3-demo.service \
 "
 
-S = "${WORKDIR}"
+S = "${UNPACKDIR}"
 
 inherit systemd
 

@@ -13,7 +13,7 @@ BOARD               ?= vcs3_camera
 TOPOLOGY            ?= baseline
 VIVADO_PROJ_NAME    ?= proj_$(BOARD)_$(TOPOLOGY)
 XSA                 ?= $(CURDIR)/../hw/build/$(VIVADO_PROJ_NAME)/$(VIVADO_PROJ_NAME).xsa
-RELEASE             ?= rel-v2026.1
+RELEASE             ?= rel-v2026.2
 MANIFEST_URL        ?= https://github.com/Xilinx/yocto-manifests.git
 SOC_FAMILY          ?= zynqmp
 MACHINE_NAME        ?= $(SOC_FAMILY)-vcs3-sdt-$(TOPOLOGY)
@@ -46,7 +46,7 @@ $(REPO):
 
 init: $(SETUPSDK)
 
-$(SETUPSDK): repo
+$(SETUPSDK): | $(REPO)
 	cd "$(WORKDIR)" && "$(REPO)" init -u $(MANIFEST_URL) -b $(RELEASE) -m default-edf.xml && "$(REPO)" sync -c -j$(REPO_SYNC_JOBS)
 
 sdt: $(SDT_TOP)
@@ -64,7 +64,7 @@ prepare: | init
 machine: $(MACHINE_CONF)
 
 $(MACHINE_CONF): $(SDT_TOP) | prepare
-	cd "$(WORKDIR)" && source ./edf-init-build-env 1>/dev/null && gen-machineconf parse-sdt --hw-description "$(SDT_DIR)" -c "$(BUILD_DIR)/conf" -l "$(BUILD_DIR)/conf/local.conf" --machine-name "$(MACHINE_NAME)"
+	cd "$(WORKDIR)" && source ./edf-init-build-env 1>/dev/null && gen-machine-conf parse-sdt --hw-description "$(SDT_DIR)" -c "$(BUILD_DIR)/conf" -l "$(BUILD_DIR)/conf/local.conf" --machine-name "$(MACHINE_NAME)"
 
 build: machine
 	cd "$(WORKDIR)" && source ./edf-init-build-env 1>/dev/null && bitbake $(IMAGE)
