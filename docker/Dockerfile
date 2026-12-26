@@ -1,46 +1,33 @@
-# SPDX-FileCopyrightText: Copyright (c) 2025 Advanced Micro Devices, Inc. All rights reserved.
-# SPDX-FileCopyrightText: Copyright (c) 2025 Timor Knudsen (AMD)
+# SPDX-FileCopyrightText: Copyright (c) 2025-26 Advanced Micro Devices, Inc. All rights reserved.
+# SPDX-FileCopyrightText: Copyright (c) 2025-26 Timor Knudsen (AMD)
 
 # SPDX-License-Identifier: MIT
 
 ###############################################################################
-## Build Verible                                                             ##
+## Base image                                                                ##
 ###############################################################################
-FROM ubuntu:26.04 AS build-verible
+FROM ubuntu:26.04 AS base
 
-ARG DEBIAN_FRONTEND=noninteractive
-ARG VERIBLE_VERSION=v0.0-4051-g9fdb4057
-
-ENV TZ=Europe/Berlin
-
-RUN apt-get update; apt-get --no-install-recommends -y install \
-        build-essential \
-        ca-certificates \
-        clang \
-        curl \
-        git \
-        python3 \
-        wget \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/*
-
-# Install Bazelisk
-RUN wget -q https://github.com/bazelbuild/bazelisk/releases/download/v1.19.0/bazelisk-linux-amd64 -O /usr/local/bin/bazel && chmod a+rx /usr/local/bin/bazel && /usr/local/bin/bazel --version
-
-# Build Verible from source
-RUN git clone --recurse-submodules --branch "$VERIBLE_VERSION" --depth 1 https://github.com/chipsalliance/verible.git \
-    && cd verible \
-    && bazel build -c opt :install-binaries \
-    && .github/bin/simple-install.sh /tmp/verible
+# Rootless podman without subuid/subgid maps one user ID only: apt cannot drop privileges and chown to other IDs fails
+RUN if [ "$(awk '{n += $3} END {print n}' /proc/self/uid_map)" = "1" ]; then \
+        touch /etc/container-single-uid \
+        && printf '%s\n' 'APT::Sandbox::User "root";' \
+            'DPkg::Path "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin";' \
+            > /etc/apt/apt.conf.d/99single-uid \
+        && for tool in chown chgrp; do \
+            printf '#!/bin/sh\n/usr/bin/%s "$@" || true\n' "$tool" > /usr/local/bin/$tool \
+            && chmod +x /usr/local/bin/$tool; \
+        done; \
+    fi
 
 ###############################################################################
 ## Build Verilator                                                           ##
 ###############################################################################
-FROM ubuntu:26.04 AS build-verilator
+FROM base AS build-verilator
 
 ARG DEBIAN_FRONTEND=noninteractive
 
-ARG VERILATOR_VERSION=v5.046
+ARG VERILATOR_VERSION=v5.054
 
 ENV TZ=Europe/Berlin
 
@@ -79,7 +66,7 @@ RUN git clone --branch "$VERILATOR_VERSION" --depth 1 https://github.com/verilat
 ###############################################################################
 ## Final image                                                               ##
 ###############################################################################
-FROM ubuntu:26.04
+FROM base
 
 ARG USERNAME=vscode
 ARG USER_UID=1000
@@ -119,21 +106,19 @@ RUN apt-get update; apt-get --no-install-recommends -y install \
     && apt-get clean \
     && rm -rf /var/lib/apt/lists/*
 
-# remove default user and add vscode user
+# remove default user and add vscode user (an alias of root when only one user ID is mapped)
 RUN userdel -r ubuntu || true \
-    && groupadd --gid $USER_GID $USERNAME \
-    && useradd --uid $USER_UID --gid $USER_GID -s /bin/bash -m $USERNAME \
+    && if [ -e /etc/container-single-uid ]; then USER_UID=0; USER_GID=0; fi \
+    && groupadd --non-unique --gid $USER_GID $USERNAME \
+    && useradd --non-unique --uid $USER_UID --gid $USER_GID -s /bin/bash -m $USERNAME \
     && echo $USERNAME ALL=\(root\) NOPASSWD:ALL > /etc/sudoers.d/$USERNAME \
     && chmod 0440 /etc/sudoers.d/$USERNAME
-
-# Install Verible
-COPY --from=build-verible /tmp/verible /usr/local/bin
 
 # Install Verilator
 COPY --from=build-verilator /tmp/verilator /
 
 # Install uv
-COPY --from=ghcr.io/astral-sh/uv:0.10.7 /uv /uvx /bin/
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /bin/
 
 # set locale
 RUN sed -i '/en_US.UTF-8/s/^# //g' /etc/locale.gen \
