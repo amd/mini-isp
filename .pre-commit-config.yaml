@@ -54,7 +54,7 @@ repos:
     - id: ruff-check
     - id: ruff-format
 
-- repo: https://codeberg.org/fsfe/reuse-tool
+- repo: https://github.com/fsfe/reuse-tool
   rev: v6.2.0
   hooks:
     - id: reuse

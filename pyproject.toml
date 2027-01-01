@@ -45,7 +45,6 @@ testpaths = [
 
 [project.entry-points.pytest11]
 cmdline = "tb.cmdline"
-cocotb = "cocotb_tools.pytest.plugin"
 
 [tool.uv.build-backend]
 module-root = "python"
